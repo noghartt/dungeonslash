@@ -1,0 +1,68 @@
+/* Glossary terms and nested tooltips (ADR 0034). Colours are theme variables only (palette-checked in theme.css). */
+
+.ds-term {
+  color: var(--ds-gold);
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--ds-gold-dim);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 1px;
+  cursor: help;
+  outline: none;
+}
+.ds-term:hover,
+.ds-term--open {
+  color: var(--ds-bone-bright);
+  text-decoration-style: solid;
+  text-decoration-color: var(--ds-gold);
+}
+/* inside red or dim text the term keeps its own colour; in a dim breakdown line it stays readable */
+.ds-dim .ds-term,
+.ds-breakdown .ds-term {
+  color: var(--ds-parchment);
+}
+.ds-dim .ds-term:hover,
+.ds-breakdown .ds-term:hover {
+  color: var(--ds-bone-bright);
+}
+
+/* a tip with terms can be locked: the box takes the pointer once it is */
+.ds-tooltip--terms {
+  padding-bottom: 5px;
+}
+.ds-tooltip[data-locked] {
+  pointer-events: auto;
+}
+.ds-tooltip__lock {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 1px;
+  background: var(--ds-gold-dim);
+  transform-origin: left center;
+  animation-name: ds-tip-lock;
+  animation-timing-function: steps(12, end);
+  animation-fill-mode: forwards;
+}
+.ds-tooltip__lock--on {
+  background: var(--ds-gold);
+  animation: none;
+}
+@keyframes ds-tip-lock {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* the body of a term's own tooltip */
+.ds-term-tip {
+  max-width: 170px;
+}
+.ds-term-tip__cat {
+  color: var(--ds-bone-dark);
+  margin-top: 2px;
+}

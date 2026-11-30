@@ -12,11 +12,12 @@ import { equipmentSynergies } from '../../sim/items';
 import { ATTRIBUTE_LABELS, STAT_LABELS, computeStats, effectiveEquipment, formatModifier, xpToNext } from '../../sim/stats';
 import { heroVirtueChance } from '../../sim/body';
 import type { ComputedStats, Hero, ModTarget, StatContext } from '../../sim/types';
-import { Bar, Button, Icon, Tooltip } from '../base';
+import { Bar, Button, Icon, RichText, Tooltip } from '../base';
+import { attrTermId, glossaryLines, statTermId } from '../../data/glossary';
 import { attributeIcon } from '../../render/icons';
 import { nodeText } from '../tree';
 import { Portrait } from './portrait';
-import { ATTRIBUTE_HINT, ATTRIBUTE_ORDER, STAT_GROUPS, breakdownOf, formatStatValue, signed } from './stat-groups';
+import { ATTRIBUTE_ORDER, STAT_GROUPS, breakdownOf, formatStatValue, signed } from './stat-groups';
 import { words } from './tactics-model';
 
 const PART_NAMES = { head: 'Head', torso: 'Torso', armL: 'Left arm', armR: 'Right arm', legL: 'Left leg', legR: 'Right leg' } as const;
@@ -66,11 +67,34 @@ export function StatBreakdown({ computed, target, label, value, baseAttr }: { co
   );
 }
 
+/**
+ * What a stat or an attribute is, from the glossary (ADR 0034): its lines in glossary markup, so the words in them
+ * are terms (hover, wait for the lock, move in). Numbers the breakdown shows anyway (base, cap) are left out.
+ */
+export function GlossaryLead({ id, skip = /^(Base |Never above|Attributes start)/ }: { id: string; skip?: RegExp }) {
+  const lines = glossaryLines(id).filter((l) => !skip.test(l));
+  if (!lines.length) return null;
+  return (
+    <div class="ds-dim ds-sheet-lead" data-testid={`sheet-lead-${id}`}>
+      <RichText text={lines.join('\n')} />
+    </div>
+  );
+}
+
 function StatRow({ computed, k }: { computed: ComputedStats; k: StatKey }) {
   const value = computed.stats[k];
   const label = STAT_LABELS[k];
   return (
-    <Tooltip title={label} content={<StatBreakdown computed={computed} target={k} label={label} value={value} />} class="ds-sheet-stat-anchor">
+    <Tooltip
+      title={label}
+      content={
+        <>
+          <GlossaryLead id={statTermId(k)} />
+          <StatBreakdown computed={computed} target={k} label={label} value={value} />
+        </>
+      }
+      class="ds-sheet-stat-anchor"
+    >
       <div class="ds-sheet-stat" data-testid={`sheet-stat-${k}`} data-value={value} tabIndex={0}>
         <span class="ds-sheet-stat__label">{label}</span>
         <span class="ds-sheet-stat__value">{formatStatValue(k, value)}</span>
@@ -88,7 +112,7 @@ function AttrRow({ hero, computed, a }: { hero: Hero; computed: ComputedStats; a
       title={label}
       content={
         <>
-          <div class="ds-dim">{ATTRIBUTE_HINT[a]}</div>
+          <GlossaryLead id={attrTermId(a)} />
           <StatBreakdown computed={computed} target={a} label={label} value={value} baseAttr={base} />
         </>
       }
@@ -158,7 +182,7 @@ export function SheetTab() {
               <StatRow key={k} computed={computed} k={k} />
             ))}
             {g.id === 'mind' && (
-              <Tooltip title="Resolve" content="Chance that a resolve test at 100 stress ends in a virtue instead of an affliction." class="ds-sheet-stat-anchor">
+              <Tooltip title="Resolve" content={<RichText text="Chance that a {t:resolve|resolve test} at 100 {t:stress} ends in a {t:virtues|virtue} instead of an {t:afflictions|affliction}." />} class="ds-sheet-stat-anchor">
                 <div class="ds-sheet-stat" data-testid="sheet-stat-virtueChance" data-value={virtue}>
                   <span class="ds-sheet-stat__label">Virtue Chance</span>
                   <span class="ds-sheet-stat__value">{virtue}%</span>

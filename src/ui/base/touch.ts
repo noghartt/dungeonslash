@@ -119,7 +119,7 @@ export const ASSIST_RADIUS = 6;
 /** Controls that may be reached by a near miss. */
 const ASSIST_TARGETS = '.ds-btn:not(:disabled), .inv-menu__entry, .bt-slot:not(:disabled):not([aria-disabled="true"]), .ds-tab, .map-move, .ds-village-notice, [data-touch-target]';
 /** A press on one of these is the press of something live: the assist leaves it alone. */
-const LIVE = 'button, a[href], input, select, textarea, label, [role="button"], [role="tab"], [data-drop], .inv-item, .ds-tree, .ds-modal, .inv-menu-veil, .inv-window, [data-drag-ui], .ds-village__hotspot';
+const LIVE = 'button, a[href], input, select, textarea, label, [role="button"], [role="tab"], [data-drop], .inv-item, .ds-tree, .ds-modal, .inv-menu-veil, .inv-window, [data-drag-ui], .ds-village__hotspot, .ds-tooltip';
 
 /** Distance from a point to a rectangle (0 inside). */
 export function rectDistance(x: number, y: number, r: { left: number; top: number; right: number; bottom: number }): number {

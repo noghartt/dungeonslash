@@ -10,6 +10,11 @@ export type { TabDef, TabsProps } from './tabs';
 export { Modal } from './modal';
 export type { ModalProps } from './modal';
 export { Tooltip, TooltipLayer, showTooltip, hideTooltip, viewRect, viewPoint, tooltip, touchTip, touchTipOf, tapActs, tipHandlers } from './tooltip';
+// --- post-MVP glossary terms (ADR 0034) ---
+export { GRACE_MS, LOCK_MS, MAX_TIP_LEVELS, closeTipsFrom, heldLevel, lockTipLevel, nestedTips, openTipLevels, showNestedTip, tipLevelOf, tipLocked } from './tooltip';
+export type { NestedTip } from './tooltip';
+export { RichText, Term, TermAction, TermTip, TERM_HOVER_MS } from './term';
+export type { TermProps } from './term';
 export type { TipHandlerOptions, TooltipOptions, TooltipProps, TooltipState } from './tooltip';
 export { Icon } from './icon';
 export { KeyHint, hintSuffix, hintText } from './key-hint';

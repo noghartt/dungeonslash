@@ -1,0 +1,98 @@
+/* The Codex (ADR 0034): a list of entries by category beside the selected entry. */
+.ds-codex {
+  display: flex;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+}
+.ds-codex__side {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 170px;
+  flex: none;
+  min-height: 0;
+}
+.ds-codex__search {
+  width: 100%;
+  box-sizing: border-box;
+}
+.ds-codex__list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ds-void);
+  box-shadow: inset 0 0 0 1px var(--ds-stone-700);
+  padding: 2px;
+  outline: none;
+}
+.ds-codex__cat {
+  padding: 3px 2px 1px;
+  color: var(--ds-gold-dim);
+}
+.ds-codex__row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 1px 4px;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  color: var(--ds-bone-dim);
+  cursor: pointer;
+}
+.ds-codex__row:hover,
+.ds-codex__row:focus-visible {
+  color: var(--ds-bone-bright);
+  background: var(--ds-stone-800);
+  outline: none;
+}
+.ds-codex__row--on {
+  color: var(--ds-gold);
+  background: var(--ds-stone-900);
+}
+.ds-codex__none {
+  padding: 4px;
+}
+.ds-codex__view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 4px;
+}
+.ds-codex__title {
+  margin-bottom: 1px;
+}
+.ds-codex__body {
+  margin-top: 4px;
+  white-space: pre-line;
+  color: var(--ds-bone);
+  max-width: 360px;
+}
+.ds-codex__see {
+  margin-top: 6px;
+}
+.ds-codex__link {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: var(--ds-font-body);
+  font-size: var(--ds-text-body);
+  line-height: 9px;
+  color: var(--ds-parchment);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ds-codex__link:hover,
+.ds-codex__link:focus-visible {
+  color: var(--ds-bone-bright);
+  outline: none;
+}
+.ds-codex-window {
+  height: 268px;
+}

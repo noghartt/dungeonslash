@@ -7,6 +7,8 @@ import type { AudioBus } from '../../data/ids';
 import { Button, Panel, Tabs } from '../base';
 import { useState } from 'preact/hooks';
 import { ControlsSection } from './settings-controls';
+// --- post-MVP glossary terms (ADR 0034): the Codex, also reachable from Settings ---
+import { CodexWindow } from '../codex/codex-window';
 
 const BUSES: { bus: AudioBus; label: string }[] = [
   { bus: 'master', label: 'Master volume' },
@@ -54,6 +56,7 @@ export function SettingsScreen({ params }: ScreenProps) {
       onChange={setTab}
     />
   );
+  const [codex, setCodex] = useState(false);
   if (tab === 'controls') {
     return (
       <div class="ds-screen ds-center">
@@ -112,12 +115,16 @@ export function SettingsScreen({ params }: ScreenProps) {
             <Button testid="settings-reset" onClick={() => resetSettings({ keepControls: true })}>
               Defaults
             </Button>
+            <Button testid="settings-codex" onClick={() => setCodex(true)}>
+              Codex
+            </Button>
             <Button testid="settings-back" variant="primary" sound="close" onClick={() => back()}>
               Done
             </Button>
           </div>
         </div>
       </Panel>
+      <CodexWindow open={codex} onClose={() => setCodex(false)} />
     </div>
   );
 }
