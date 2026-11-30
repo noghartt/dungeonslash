@@ -189,15 +189,22 @@ function veteran(sim, seed = HOME_SEED) {
 /** The candelabra's instance id in a home state (the item dragged into the pack). */
 export const dragItemId = (state) => state.village.stash.items.find((p) => p.item.baseId === 'candelabra')?.item.id;
 
-export function homeState() {
+export function homeState({ settled = false, ready = false } = {}) {
   return withSim(async (sim) => {
     const state = veteran(sim);
     outfit(state, sim);
-    wearGear(state, sim);
+    if (!settled) wearGear(state, sim);
+    // Write the hunter's sixth (back-rank pistol) rule on screen before the company enters combat.
+    if (!ready) state.hero.tactics = state.hero.tactics.slice(0, 5);
     // two points to spend on the tree, savings for the company and the smith
     state.hero.skillPoints = 2;
     state.village.gold = 2400;
-    sim.party.companyRoster(state);
+    if (settled) {
+      const offers = [...sim.party.companyRoster(state)];
+      for (const offer of offers) sim.party.hire(state, offer.id);
+      const line = LINE.map(k => k === 'hero' ? k : sim.party.partyMembers(state).find(m => m.classId === k).id);
+      sim.party.setFormation(state, line);
+    } else sim.party.companyRoster(state);
     return JSON.parse(JSON.stringify(state));
   });
 }

@@ -670,7 +670,7 @@ const SCENES = {
         await d.glide({ testid: 'dungeon_select-card-drowned_abbey', fx: 0.5, fy: 0.62 }, 24);
         await d.wait(12);
         await d.glide('dungeon_select-enter-drowned_abbey', 16);
-        await d.until(8);
+        await d.until(0);
         await d.click();
       });
     },
@@ -761,9 +761,30 @@ export async function runWalkthrough(values) {
     browser = await launchBrowser({width:1280,height:720});
     const log = console.log;
     const decorate = async (page, s, k) => {
+      if (s?.id === POSTER.id && k === POSTER.k) {
+        const plate = await page.addStyleTag({content: `
+          #__caption, [data-testid="ui-root"] {visibility:hidden!important}
+          #walk-cover {position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:32px 0 48px;background:linear-gradient(#08070bef,transparent 33%,transparent 53%,#08070bf8);text-align:center;color:var(--ds-bone-bright);text-shadow:3px 4px #0b080c}
+          #walk-cover header {font:24px var(--ds-font-caps);letter-spacing:4px;color:var(--ds-gold)}
+          #walk-cover strong {display:block;font:126px/1 var(--ds-font-logo);text-shadow:4px 5px #630f20,6px 7px #0b080c}
+          #walk-cover small {font:24px var(--ds-font-caps);color:var(--ds-gold)}
+        `});
+        await page.evaluate(()=>{const cover=document.createElement('aside');cover.id='walk-cover';cover.innerHTML='<header>FIELD GUIDE &nbsp; / &nbsp; THE DROWNED ABBEY</header><div><strong>DungeonSlash</strong><small>BUILD A HUNTER &nbsp; · &nbsp; LEAD A COMPANY</small></div>';document.body.append(cover);});
+        await shoot(page,join(outDir,'walkthrough-poster.png'));
+        await page.evaluate(()=>document.querySelector('#walk-cover').remove());
+        await plate.evaluate(e=>e.remove());
+      }
       await page.evaluate(drawCaption, s && captionAt(timeline, s.start+k));
       if (s?.card && k === 0) await page.evaluate(() => {
-        document.querySelector('[data-part="play"]').textContent = 'Play free in your browser · phones too';
+        const url=document.querySelector('[data-part="url"]');
+        const play=document.querySelector('[data-part="play"]');
+        if (!url || !play) throw Error('End card missing its CTA');
+        Object.assign(url.style,{width:'360px',marginLeft:'-70px',height:'32px',font:'23px var(--ds-font-caps)',color:'var(--ds-bone-bright)'});
+        Object.assign(play.style,{width:'360px',marginLeft:'-70px',font:'28px var(--ds-font-logo)',color:'var(--ds-bone-bright)'});
+        play.textContent='Play free in your browser';
+        const foot=document.querySelector('.ds-title-screen__foot');
+        foot.textContent='Every pixel and every note generated in code · Runs on phones too';
+        Object.assign(foot.style,{font:'15px var(--ds-font-prose)',color:'var(--ds-bone-bright)',background:'var(--ds-void)'});
       });
     };
     for (const [key,wanted] of jobs) {
@@ -801,7 +822,7 @@ export async function runWalkthrough(values) {
     const master=join(outDir,'walkthrough.mp4');
     ffmpeg(ff,['-framerate','30','-i',join(seq,'%05d.png'),'-i',wav,...vid,'-af',filter,'-ar','48000','-c:a','aac','-b:a','192k',master]);
     ffmpeg(ff,['-i',master,'-vf','scale=3840:2160:flags=neighbor,scale=1920:1080:flags=area',...vid,'-c:a','copy',join(outDir,'walkthrough-1080p.mp4')]);
-    copyFileSync(join(seq,'00000.png'),join(outDir,'walkthrough-poster.png'));
+    // The cover was printed on the Abbess shot, from the clean stage rather than a compressed frame.
     const pick=shots.map(s=>`eq(n,${s.start+Math.floor(s.frames*0.78)})`).join('+');
     ffmpeg(ff,['-i',master,'-vf',`select='${pick}',scale=320:180:flags=area,tile=4x7`,'-frames:v','1',join(outDir,'contact-sheet.png')]);
     writeFileSync(join(outDir,'walkthrough-chapters.txt'),shots.filter(s=>s.chapter).map(s=>`${stamp(s.start/FPS)} ${s.chapter}`).join('\n')+'\n');
