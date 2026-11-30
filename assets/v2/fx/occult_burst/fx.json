@@ -8,7 +8,7 @@
   "frames": 9,
   "fps": 15,
   "loop": false,
-  "blend": "add",
+  "blend": "normal",
   "emissive": true,
   "space": "world",
   "replaces": [
