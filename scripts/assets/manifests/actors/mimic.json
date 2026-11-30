@@ -1,0 +1,218 @@
+{
+ "id": "mimic",
+ "class": "actor",
+ "heightUnits": 0.46,
+ "date": "2026-11-30",
+ "worker": "enemies-ossuary",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)",
+   "local/assets-v2/enemies/ghoul/still.png (slice sprite)",
+   "local/assets-v2/env-raw/treasure_chest.png (our own chest prop: the mimic is that chest)"
+  ],
+  "takes": [
+   "three images in ~/.codex/generated_images (copied to local/assets-v2/enemies/stills/mimic/raw/); exec-9805aa71 chosen, 1254 px resized to 1024 nearest"
+  ],
+  "note": "Codex post-processed its own takes with a broken Swift script (mimic_a/b.png are garbage); the raw generations were used",
+  "raw": "local/assets-v2/enemies/stills/mimic/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab49028/Hm1HSC5LTRdcGcfxSDyCY_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached: style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in the same dungeon, the Ossuary). slice-skeleton-soldier.png and slice-ghoul.png are FINISHED enemy sprites of the same game and dungeon: match their pixel scale, 1-pixel dark outline, cluster style, value range, muted grim palette and level of detail exactly, so the new creature clearly belongs to the same set. Use those three for STYLE ONLY; do not copy their composition, background or lighting darkness. treasure_chest.png is our own treasure chest prop of the same dungeon: the mimic IS this chest, so keep its design (the dark oxblood oak planks, the barrel lid, the rusted bronze bands and studs, the bone-shaped corner braces and the skull lock plate), but turned to face the viewer straight on.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as mimic_a.png and mimic_b.png.\n\nASSET: a MIMIC enemy: the treasure chest from treasure_chest.png that was never a chest, seen from the FRONT (the skull lock plate facing the viewer), slightly from above so the top of the barrel lid shows. The lid is open just a crack, like a mouth about to speak: in the dark gap under the lid three small GLOWING AMBER EYES look out (the only bright light), and rows of yellowed FANGS line the lid's lip and the chest's rim; the tip of a dark fleshy purple-red TONGUE lolls out over the front edge; a few pale fleshy tendrils grip the floor under the chest at the corners; two old gold coins stuck in the crack. Grim and menacing, not cute.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The chest is centred horizontally; it is about 38% of the image height tall (lid included) and about 52% of the image width wide, standing on a floor line about 8% above the bottom edge. Leave the upper part of the image empty green (room for the lid to gape wide open) and green margin on both sides.\n\nPIXEL SCALE: drawn on a coarse grid of about 300x300 art pixels for the whole image (each art pixel about 3-4 screen pixels square, the chest about 110 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft cool-neutral key light from the upper front-left and a thin cold blue-violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours; grime, rust, rot and dark stains; no cheerful saturated colours, no clean shapes. Grim not gore: no blood, no wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0,
+  "date": "2026-11-30"
+ },
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py (idle breathing and hit flinch made in code from the still).",
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-10d7-7ea0-ab0e-0cfb75a559f8",
+   "date": "2026-11-30T13:18:23",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49028/Hm1HSC5LTRdcGcfxSDyCY_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The treasure chest monster attacks the viewer, who stands right in front of it. Anticipation: the lid gapes wide open like a huge jaw, showing rows of fangs, a long tongue and the glowing eyes inside, and holds open for a moment. Strike: very fast, the chest hops forward toward the camera and snaps the lid shut in a bite. Recovery: it settles back on its spot with the lid open just a crack as at the start. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49036/BpkdSPXYrdbJwLaWelBbs_UaVXDzmG.mp4",
+   "seed": 22215152,
+   "raw": "local/assets-v2/enemies/mimic/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-3d45-7083-a4b1-7a93c2310eea",
+   "date": "2026-11-30T13:18:34",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49028/Hm1HSC5LTRdcGcfxSDyCY_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The treasure chest monster dies: it shudders, the lid falls open and hangs askew, the tongue flops out over the front edge onto the floor, the eyes go dark and the chest slumps lopsided and lies still. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab4903f/q-p8uwMV2S97L3vjw2VM2_R3oW0cRD.mp4",
+   "seed": 2061638044,
+   "raw": "local/assets-v2/enemies/mimic/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies/mimic",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 949,
+  "anchorX": 508,
+  "headY": 503,
+  "palette": {
+   "size": 32
+  },
+  "grade": {
+   "sat": 0.78,
+   "dL": -0.03
+  },
+  "glow": {
+   "box": [
+    380,
+    655,
+    660,
+    718
+   ],
+   "minL": 0.75,
+   "minC": 0.1,
+   "maxBlob": 1500,
+   "blobL": 0.75,
+   "colors": [
+    "ffb35c",
+    "fff0a8"
+   ],
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0.0,
+     "y": 0.3,
+     "color": "#ffb35c",
+     "radius": 0.35,
+     "flicker": 0.15
+    }
+   ]
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "src": "still",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 2,
+    "pivot": 0.55,
+    "sway": 0
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     12,
+     15,
+     18,
+     24,
+     33,
+     42,
+     45,
+     48,
+     54,
+     57,
+     66,
+     78
+    ],
+    "fps": 10,
+    "impactFrame": 8,
+    "align": "hold",
+    "glowBox": [
+     200,
+     200,
+     820,
+     960
+    ]
+   },
+   "hit": {
+    "synth": "flinch",
+    "src": "still",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.05,
+    "squash": 0.05
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "pick": [
+     0,
+     12,
+     24,
+     36,
+     39,
+     42,
+     45,
+     48,
+     51,
+     57,
+     75
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowBox": [
+     200,
+     400,
+     820,
+     960
+    ],
+    "glowUntil": 5
+   },
+   "cast": {
+    "synth": "seq",
+    "seq": [
+     [
+      "attack",
+      0
+     ],
+     [
+      "attack",
+      1
+     ],
+     [
+      "attack",
+      3
+     ],
+     [
+      "attack",
+      4
+     ],
+     [
+      "attack",
+      5
+     ],
+     [
+      "attack",
+      4
+     ],
+     [
+      "attack",
+      3
+     ],
+     [
+      "attack",
+      1
+     ],
+     [
+      "attack",
+      0
+     ]
+    ],
+    "fps": 8,
+    "impactFrame": 4
+   }
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "id": "choir_of_teeth",
+ "heightUnits": 1.6,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 430,
+   "cellH": 331,
+   "anchorX": 215,
+   "anchorY": 319,
+   "dist": 2.0
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 344,
+   "cellH": 265,
+   "anchorX": 172,
+   "anchorY": 255
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 248,
+   "cellH": 190,
+   "anchorX": 124,
+   "anchorY": 183
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 192,
+   "cellH": 148,
+   "anchorX": 96,
+   "anchorY": 142
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 14,
+   "fps": 10,
+   "impactFrame": 8
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 12,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 8,
+   "fps": 8,
+   "impactFrame": 3
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.0,
+   "y": 0.78,
+   "color": "#ab72b4",
+   "radius": 1.2,
+   "flicker": 0.2
+  }
+ ]
+}

@@ -1,0 +1,78 @@
+{
+ "id": "mimic",
+ "heightUnits": 0.46,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 164,
+   "cellH": 215,
+   "anchorX": 82,
+   "anchorY": 206
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 98,
+   "cellH": 130,
+   "anchorX": 49,
+   "anchorY": 124
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 70,
+   "cellH": 93,
+   "anchorX": 35,
+   "anchorY": 89
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 56,
+   "cellH": 73,
+   "anchorX": 28,
+   "anchorY": 69
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 13,
+   "fps": 10,
+   "impactFrame": 8
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 11,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 9,
+   "fps": 8,
+   "impactFrame": 4
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.0,
+   "y": 0.3,
+   "color": "#ffb35c",
+   "radius": 0.35,
+   "flicker": 0.15
+  }
+ ]
+}
