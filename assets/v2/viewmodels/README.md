@@ -22,7 +22,7 @@ Built by `scripts/assets/pack_viewmodel.py` from the manifests in `scripts/asset
 | `hands` | both | bottom-center | 504 x 246 | `idle` 1 @ 1 loop · `pray` 13 @ 10 impact 7 · `bandage` 14 @ 10 impact 10 |
 | `hatchet` | main | bottom-right | 403 x 315 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
 | `holy_censer` | off | bottom-left | 221 x 265 | `idle` 12 @ 8 loop · `cast` 11 @ 10 impact 5 |
-| `kite_shield` | off | bottom-left | 125 x 263 | `idle` 8 @ 4 loop · `block` 8 @ 10 impact 2 · `punch` 7 @ 12 impact 2 · `walk` 8 @ 10 loop |
+| `kite_shield` | off | bottom-left | 191 x 257 | `idle` 8 @ 4 loop · `block` 8 @ 10 impact 2 · `punch` 7 @ 12 impact 2 · `walk` 8 @ 10 loop |
 | `lantern` | off | bottom-left | 151 x 300 | `idle` 8 @ 8 loop · `raise_light` 6 @ 10 hold · `walk` 8 @ 10 loop |
 | `longsword` | main | bottom-right | 613 x 360 | `idle` 8 @ 4 loop · `slash` 9 @ 12 impact 4 · `thrust` 9 @ 12 impact 3 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
 | `mace` | main | bottom-right | 363 x 354 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
@@ -35,7 +35,7 @@ Built by `scripts/assets/pack_viewmodel.py` from the manifests in `scripts/asset
 | `torch` | off | bottom-left | 121 x 265 | `idle` 8 @ 10 loop · `raise_light` 6 @ 10 hold · `walk` 8 @ 10 loop |
 | `war_scythe` | both | bottom-right | 415 x 322 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
 | `warhammer` | both | bottom-right | 376 x 359 | `idle` 8 @ 4 loop · `smash` 12 @ 12 impact 5 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
-| `wooden_buckler` | off | bottom-left | 159 x 252 | `idle` 8 @ 4 loop · `block` 8 @ 10 impact 2 · `punch` 7 @ 12 impact 2 · `walk` 8 @ 10 loop |
+| `wooden_buckler` | off | bottom-left | 182 x 256 | `idle` 8 @ 4 loop · `block` 8 @ 10 impact 2 · `punch` 7 @ 12 impact 2 · `walk` 8 @ 10 loop |
 | `zweihander` | both | bottom-right | 416 x 323 | `idle` 8 @ 4 loop · `slash` 10 @ 12 impact 4 · `block` 8 @ 10 impact 2 · `walk` 8 @ 10 loop |
 
 Which model a hand shows (`src/render/scenes/fp/v2-hands.ts`, docs/ASSETS_V2.md §5): an item's own model (relic /
@@ -47,6 +47,11 @@ thing in hand aside are rows of the bare hands (`drink`, `use_item`, `throw` / `
 `punch`); `pray` and `bandage` are `hands` (both arms); the body's blows are `body_kick`, `body_headbutt`,
 `body_bite`, `body_shoulder_charge`. Light sources carry their hero light (`torch`: `kind: torch`, `holy_censer`:
 `kind: censer`, both `hero: true`, the point tracked on the flame / coals), the grimoire a small violet light.
+
+Shields are seen from BEHIND, as in first-person games: the forearm lies across the kite shield's back under its
+buckled forearm strap with the fist on the hand grip; the fist holds the buckler by its centre grip, inside the
+hollow of the boss;
+the painted / domed front faces the enemy (at most a sliver of paint past the rim when the kite shield is raised).
 
 The expansion models (everything but `lantern` and `longsword`) are Codex stills animated in code — keyframed
 whole-pixel shifts and RotSprite-like turns of the stills, drawn smears (slash / smash), thrust streaks, muzzle

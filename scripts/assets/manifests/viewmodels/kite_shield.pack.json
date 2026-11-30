@@ -5,12 +5,12 @@
  "out": "assets/v2/viewmodels/kite_shield",
  "deckLift": false,
  "indexed": true,
- "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/shield/layers",
  "clips": {
   "idle": {
    "frames": [
-    "kite_shield__guard.png",
-    "kite_shield__block.png"
+    "kite_guard_a.png",
+    "kite_block_b.png"
    ],
    "seq": [
     {
@@ -47,27 +47,19 @@
   },
   "block": {
    "frames": [
-    "kite_shield__guard.png",
-    "kite_shield__block.png"
+    "kite_guard_a.png",
+    "kite_block_b.png"
    ],
    "seq": [
     {
      "f": 0,
      "dx": -4,
-     "dy": 6,
-     "extend": [
-      "bottom:-0.52",
-      "left:1.07"
-     ]
+     "dy": 6
     },
     {
      "f": 1,
-     "dx": -10,
-     "dy": 14,
-     "extend": [
-      "bottom:-1.00",
-      "left:0.61"
-     ]
+     "dx": -28,
+     "dy": 40
     },
     {
      "f": 1
@@ -75,28 +67,26 @@
     {
      "f": 1,
      "dx": -3,
-     "dy": 4,
-     "extend": [
-      "bottom:-1.00",
-      "left:0.61"
-     ]
+     "dy": 4
     },
     {
      "f": 1
     },
     {
      "f": 1
+    },
+    {
+     "f": 1,
+     "dx": -30,
+     "dy": 46
     },
     {
      "f": 0,
-     "dy": 16,
+     "dy": 4,
      "extend": [
-      "bottom:-0.52",
-      "left:1.07"
+      "left",
+      "bottom"
      ]
-    },
-    {
-     "f": 0
     }
    ],
    "fps": 10,
@@ -104,65 +94,51 @@
   },
   "punch": {
    "frames": [
-    "kite_shield__guard.png",
-    "kite_shield__block.png"
+    "kite_guard_a.png",
+    "kite_block_b.png"
    ],
    "seq": [
     {
      "f": 0,
      "dx": -4,
-     "dy": 8,
-     "extend": [
-      "bottom:-0.52",
-      "left:1.07"
-     ]
+     "dy": 8
     },
     {
      "f": 1,
-     "dx": -14,
-     "dy": 20,
-     "extend": [
-      "bottom:-1.00",
-      "left:0.61"
-     ]
+     "dx": -16,
+     "dy": 22
     },
     {
      "f": 1,
-     "dx": 6,
-     "dy": -6,
-     "extend": [
-      "bottom:-1.00",
-      "left:0.61"
-     ]
-    },
-    {
-     "f": 1,
-     "dx": 4,
+     "dx": 3,
      "dy": -4,
      "extend": [
-      "bottom:-1.00",
-      "left:0.61"
+      "left",
+      "bottom"
      ]
     },
     {
      "f": 1,
-     "dx": -6,
-     "dy": 10,
+     "dx": 2,
+     "dy": -2,
      "extend": [
-      "bottom:-1.00",
-      "left:0.61"
+      "left",
+      "bottom"
      ]
+    },
+    {
+     "f": 1,
+     "dx": -8,
+     "dy": 12
+    },
+    {
+     "f": 1,
+     "dx": -28,
+     "dy": 40
     },
     {
      "f": 0,
-     "dy": 14,
-     "extend": [
-      "bottom:-0.52",
-      "left:1.07"
-     ]
-    },
-    {
-     "f": 0
+     "dy": 4
     }
    ],
    "fps": 12,
