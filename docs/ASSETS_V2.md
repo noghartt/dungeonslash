@@ -124,6 +124,15 @@ Working example: `skeleton_soldier` (idle, hit and the strike frames of the atta
   flicker in code: `python scripts/assets/animate_tex.py flame assets/v2/env/<dungeon> <textureId> [--frames 4]
   [--fps 6]` (it leans and shortens the emissive pixels row by row and writes the sheets and `env.json`; working
   example: the Ossuary's `skull_niche`). `check.py` accepts a texture `frames × 64` wide when `env.json` says so.
+  The file may lie anywhere in the dungeon's folder (`"file": "water/flooded_flags.png"`): the path in `env.json`
+  is what counts.
+* **An animated floor under an aisle.** The middle lane of a room is its own floor tile (`aisle_inlay`,
+  `aisle_walkboard`, `aisle_trap`, `aisle_steps`). Three ways to keep water moving there: (1) paint the aisle tile
+  with CLEAR texels where the floor shows (gaps between planks, the flags beside an inlay) — the runtime lays it
+  over every frame of the floor (`laidOver`; a floor tile is never left with a hole); (2) give the aisle tile
+  `frames` of its own; (3) ship no aisle tile for that room type — the procedural pavement is then drawn on every
+  frame of the painted floor. An opaque still aisle tile covers the floor and stands still.
+* In a room, `__dsRoom.tiles()` lists the animated tiles of the map and the frame each shows now.
 * Props: authored at `pxPerUnit` (128 px per world unit), resampled nearest-neighbour by the runtime; the size in
   world units comes from `PROP_INFO` of the legacy prop with the same id (or `w`/`h` in env.json for new props).
   Light `kind` uses the legacy light kinds (`candle`, `torch`, …) so flicker and the light meter keep working.

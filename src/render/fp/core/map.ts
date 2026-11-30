@@ -339,6 +339,23 @@ function setFrames(c: FpCompiledMap, tMs: number): void {
   }
 }
 
+/**
+ * The animated tiles of a map and the frame each shows now (as last set by `compileFpMap(map, tMs)`), for tools:
+ * `[{ id, frames, frame }]`, floors and ceilings first, then the tiles of animated walls. Empty for a still map.
+ */
+export function fpAnimatedTiles(map: FpMap): { id: string; frames: number; frame: number }[] {
+  const c = compiled.get(map);
+  if (!c?.anim) return [];
+  const out = c.anim.flats.map((f) => ({ id: f.tex.id, frames: f.tex.frames!.length, frame: f.frame }));
+  for (const w of c.anim.walls) {
+    const now = w.key.split(',');
+    w.mat.tiles.forEach((t, i) => {
+      if (animated(t)) out.push({ id: t.id, frames: t.frames!.length, frame: Number(now[i] ?? 0) });
+    });
+  }
+  return out;
+}
+
 /** Drop the compiled form (call after editing texture pixels, material tables or `wallHeight`). */
 export function invalidateFpMap(map: FpMap): void {
   compiled.delete(map);

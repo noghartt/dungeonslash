@@ -1,9 +1,23 @@
 // Inlaid ceremonial paths and mechanical floor fittings, built over the local flagstone rather than a black void.
 import type { RoomType } from '../../../data/ids';
+import type { PixelBuffer } from '../../pixel/buffer';
 import { PAL } from '../../pixel/palette';
 import type { FpTexture } from '../types';
 export function aisle(t: FpTexture, room: RoomType): FpTexture {
-  const buf = t.buf.clone(),
+  const still = pave(t.buf, room);
+  const out: FpTexture = { id: `${t.id}:${room}:aisle`, buf: still };
+  // assets v2 (ADR 0036): an animated floor (water) keeps moving under what the room lays on it — the same
+  // pavement is drawn on every frame
+  if (t.frames && t.frames.length > 1 && t.frames.every((f) => f.buf.w === t.buf.w && f.buf.h === t.buf.h)) {
+    out.frames = [{ buf: still }, ...t.frames.slice(1).map((f) => ({ buf: pave(f.buf, room) }))];
+    if (t.fps !== undefined) out.fps = t.fps;
+  }
+  return out;
+}
+
+/** The room's pavement drawn on a copy of a floor tile. */
+function pave(src: PixelBuffer, room: RoomType): PixelBuffer {
+  const buf = src.clone(),
     s = PAL.stone,
     r = PAL.rust,
     g = PAL.gold;
@@ -48,5 +62,5 @@ export function aisle(t: FpTexture, room: RoomType): FpTexture {
   } else if (room === 'exit') {
     for (let x = 0; x < 64; x += 16) for (let j = 0; j < 4; j++) buf.line(x + j, 6, x + j, 57, s[[6, 4, 2, 3][j]!]!);
   }
-  return { id: `${t.id}:${room}:aisle`, buf };
+  return buf;
 }

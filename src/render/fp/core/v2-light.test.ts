@@ -13,6 +13,8 @@ import { FP_ACTOR, FP_BAKED_MASK, FP_BAKED_SHIFT, FP_GLOW } from './gbuffer';
 import { GLOW_RADIUS } from './glow';
 import { FpRenderer, type FpBillboard, type FpPass, type FpScene } from './index';
 import { buildFpMap, compileFpMap, textureFrame } from './map';
+import { aisle } from '../env/pavements';
+import { laidOver } from '../scenes/rooms-atlas';
 
 const flat = (id: string, c: number): FpTexture => ({ id, buf: new PixelBuffer(TEX, TEX).clear(c) });
 const map = buildFpMap({ rows: ['##########', '#........#', '#........#', '#........#', '##########'], legend: { '#': { wall: flat('w', PAL.stone[6]!) } }, floor: flat('f', PAL.stone[4]!), ceiling: flat('c', PAL.stone[3]!) });
@@ -260,5 +262,50 @@ describe('texture emissives throw the halo (FpTexture.glow)', () => {
     R.render({ map: m2, camera: { x: 1.5, y: 1.5, angle: FACING.e }, sprites: [], lights: [], ambient: [0.3, 0.3, 0.34], fog: FOG.none, tMs: 0 });
     expect(R.g.actor.some((a) => (a & FP_GLOW) !== 0)).toBe(true);
     expect(R.g.glowY1).toBeGreaterThanOrEqual(R.g.glowY0);
+  });
+});
+
+// ---- an animated floor under what a room lays on it (water under planks, an inlay on wet flags) ------------------------
+
+describe('an animated floor keeps moving under an aisle', () => {
+  const water = (c: number): PixelBuffer => new PixelBuffer(TEX, TEX).clear(c);
+  const flood: FpTexture = { id: 'flood', buf: water(PAL.teal[2]!), authored: true, frames: [{ buf: water(PAL.teal[2]!) }, { buf: water(PAL.teal[3]!) }, { buf: water(PAL.teal[4]!) }], fps: 6 };
+
+  it('the procedural pavement is drawn on every frame of the floor', () => {
+    const a = aisle(flood, 'rest');
+    expect(a.frames?.length).toBe(3);
+    expect(a.fps).toBe(6);
+    expect(a.frames![0]!.buf).toBe(a.buf);
+    // the boards are the same on every frame, the water beside them is each frame's own
+    expect(a.frames![1]!.buf.get(20, 30)).toBe(a.buf.get(20, 30));
+    expect([a.buf.get(20, 2), a.frames![1]!.buf.get(20, 2), a.frames![2]!.buf.get(20, 2)]).toEqual([PAL.teal[2], PAL.teal[3], PAL.teal[4]]);
+    // a still floor gives a still pavement, as before
+    expect(aisle({ id: 'dry', buf: water(PAL.stone[4]!) }, 'rest').frames).toBeUndefined();
+  });
+
+  it('a painted tile with clear texels is laid over the floor: the floor shows, and moves, in its gaps', () => {
+    const planks = new PixelBuffer(TEX, TEX);
+    planks.fillRect(0, 16, TEX, 32, PAL.rust[3]!);
+    const top: FpTexture = { id: 'boards', buf: planks, authored: true };
+    const laid = laidOver(top, flood);
+    expect(laid).not.toBe(top);
+    expect(laid.frames?.length).toBe(3);
+    expect(laid.fps).toBe(6);
+    expect(laid.authored).toBe(true);
+    for (const [k, f] of laid.frames!.entries()) {
+      expect(f.buf.get(10, 30)).toBe(PAL.rust[3]);
+      expect(f.buf.get(10, 4)).toBe(flood.frames![k]!.buf.get(10, 4));
+      // no hole is left in a floor
+      expect(f.buf.data.every((c) => c >>> 24 !== 0)).toBe(true);
+    }
+    // a tile that covers the floor is itself; so is one of another size
+    const solid: FpTexture = { id: 'slab', buf: water(PAL.stone[5]!), authored: true };
+    expect(laidOver(solid, flood)).toBe(solid);
+    // an animated tile over a still floor plays its own frames over it
+    const drip: FpTexture = { ...top, frames: [{ buf: planks }, { buf: planks.clone().fillRect(0, 0, 4, 4, PAL.frost[1]!) }], fps: 4 };
+    const over = laidOver(drip, solid);
+    expect(over.frames?.length).toBe(2);
+    expect(over.frames![1]!.buf.get(1, 1)).toBe(PAL.frost[1]);
+    expect(over.frames![0]!.buf.get(1, 1)).toBe(PAL.stone[5]);
   });
 });

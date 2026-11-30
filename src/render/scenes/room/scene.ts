@@ -17,6 +17,7 @@ import type { Scene, SceneContext } from '../../stage';
 import { PRISTINE, enemyDistance, enemySprite } from '../fp/actors';
 import { applyMind, drawV2Screen, edgePulse, mindOf, mindSway, raiseLightAt, raisesLight, sceneLook, v2ScreenRole } from '../fp/common';
 import { COMPOSE_MS, ROOM_HORIZON, gameFrame } from '../fp/frame';
+import { fpAnimatedTiles, type FpMap } from '../../fp/core';
 import { lightBand } from '../../fp/types';
 import { addHeroLight, drawHeroView, heroAnimClip, heroClip, heroLookOf, heroView, type HeroLook, type PlayingClip } from '../fp/hero';
 import { placeAmbient, placeFog, placeKey, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
@@ -47,6 +48,8 @@ export interface RoomDebug {
   ambient(): { shafts: number; glares: number; sprites: number };
   /** the clip the hero's hands play now (`raise_light` when the light is raised to look), or null */
   hands(): string | null;
+  /** the animated tiles of the room's map (assets v2: water, a flame in a niche) and the frame each shows now */
+  tiles(): { id: string; frames: number; frame: number }[];
 }
 
 export class RoomScene implements Scene {
@@ -73,7 +76,7 @@ export class RoomScene implements Scene {
 
   enter(_ctx: SceneContext): void {
     // `window.__dsRoom`: what tools need of the room beyond the DOM
-    if (typeof window !== 'undefined') (window as unknown as { __dsRoom?: RoomDebug }).__dsRoom = { ambient: () => placeAmbient(), hands: () => this.handsClip() };
+    if (typeof window !== 'undefined') (window as unknown as { __dsRoom?: RoomDebug }).__dsRoom = { ambient: () => placeAmbient(), hands: () => this.handsClip(), tiles: () => (this.map ? fpAnimatedTiles(this.map) : []) };
     this.t = 0;
     this.lastCompose = Number.NEGATIVE_INFINITY;
     this.dirty = true;
@@ -102,6 +105,8 @@ export class RoomScene implements Scene {
     return this.handsAnim;
   }
   private handsAnim: string | null = null;
+  /** the map of the last composed frame (tools) */
+  private map: FpMap | null = null;
 
   private onRun(events: readonly RunEvent[]): void {
     for (const e of events) {
@@ -227,6 +232,7 @@ export class RoomScene implements Scene {
     const hero = look ? heroView(look, { tMs: t, light, clip, horizon: ROOM_HORIZON }) : null;
     if (look) addHeroLight(st, look, hero);
     const mind = s.hero ? mindOf(s.hero, { resting: run?.room?.type === 'rest', inCombat: false }, t) : null;
+    this.map = st.map;
     const buf = frame.render(st.scene(placeFog(place), sceneLook(light)));
     if (hero) drawHeroView(buf, hero, light, mindSway(mind, light, t));
     // the mind and the dark, over the world and the hands
