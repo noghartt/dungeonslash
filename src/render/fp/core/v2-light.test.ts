@@ -12,7 +12,7 @@ import { FOG } from './fog';
 import { FP_ACTOR, FP_BAKED_MASK, FP_BAKED_SHIFT, FP_GLOW } from './gbuffer';
 import { GLOW_RADIUS } from './glow';
 import { FpRenderer, type FpBillboard, type FpPass, type FpScene } from './index';
-import { buildFpMap } from './map';
+import { buildFpMap, compileFpMap, textureFrame } from './map';
 
 const flat = (id: string, c: number): FpTexture => ({ id, buf: new PixelBuffer(TEX, TEX).clear(c) });
 const map = buildFpMap({ rows: ['##########', '#........#', '#........#', '#........#', '##########'], legend: { '#': { wall: flat('w', PAL.stone[6]!) } }, floor: flat('f', PAL.stone[4]!), ceiling: flat('c', PAL.stone[3]!) });
@@ -165,5 +165,100 @@ describe('hooks for the later lighting pass', () => {
       voids++;
     }
     expect(voids).toBeGreaterThan(0);
+  });
+});
+
+// ---- painted tiles (assets v2): animated by the scene's time, and their emissives throw the halo -------------------
+
+describe('animated tiles (FpTexture.frames)', () => {
+  const still = (c: number): PixelBuffer => new PixelBuffer(TEX, TEX).clear(c);
+  const water: FpTexture = { id: 'water', buf: still(PAL.night[3]!), frames: [{ buf: still(PAL.night[3]!) }, { buf: still(PAL.night[5]!) }, { buf: still(PAL.night[6]!) }], fps: 10 };
+  const flame: FpTexture = { id: 'niche', buf: still(PAL.stone[5]!), frames: [{ buf: still(PAL.stone[5]!) }, { buf: still(PAL.stone[7]!) }], fps: 5 };
+  const m = buildFpMap({ rows: ['#####', '#...N', '#...N', '#####'], legend: { '#': { wall: flat('w2', PAL.stone[6]!) }, N: { wall: flame } }, floor: water, ceiling: flat('c2', PAL.stone[3]!) });
+  const cam = { x: 1.5, y: 2, angle: FACING.e };
+  const view = (tMs: number): PixelBuffer => R.render({ map: m, camera: cam, sprites: [], lights: [], ambient: [1, 1, 1], fog: FOG.none, tMs, unlit: true }).frame.clone();
+
+  it('the frame of a tile follows its own fps and wraps', () => {
+    expect([0, 99, 100, 250, 300, 1000].map((t) => textureFrame(water, t))).toEqual([0, 0, 1, 2, 0, 1]);
+    expect(textureFrame(flat('x', 0), 500)).toBe(0);
+    expect(textureFrame(water, -5)).toBe(0);
+  });
+
+  it('the compiled map points at the frames of the time asked for, floors and walls each at their own pace', () => {
+    const c0 = compileFpMap(m, 0);
+    expect(c0.anim?.flats.length).toBe(1);
+    expect(c0.anim?.walls.length).toBe(1);
+    const floorId = m.floors[1 * m.w + 1]!;
+    const wallId = m.walls[1 * m.w + 4]!;
+    expect(c0.flats[floorId]![0]).toBe(PAL.night[3]);
+    expect(c0.stacks[wallId]!.data[0]).toBe(PAL.stone[5]);
+    const c1 = compileFpMap(m, 100);
+    expect(c1.flats[floorId]![0]).toBe(PAL.night[5]);
+    expect(c1.stacks[wallId]!.data[0]).toBe(PAL.stone[5]);
+    compileFpMap(m, 200);
+    expect(compileFpMap(m).flats[floorId]![0]).toBe(PAL.night[6]);
+    expect(compileFpMap(m).stacks[wallId]!.data[0]).toBe(PAL.stone[7]);
+    // asked without a time, the map stays as it stands; a still map has nothing to animate
+    expect(compileFpMap(m)).toBe(c0);
+    expect(compileFpMap(map, 300).anim).toBeUndefined();
+  });
+
+  it('the renderer shows the tile of the scene\'s time; the same time is the same picture', () => {
+    const a = view(0);
+    const b = view(100);
+    const again = view(0);
+    expect([...again.data]).toEqual([...a.data]);
+    const floor = (R.h - 4) * R.w + R.w / 2;
+    expect(a.data[floor]).toBe(PAL.night[3]);
+    expect(b.data[floor]).toBe(PAL.night[5]);
+    // the niche wall at the end of the hall changes at its own pace (5 fps: not yet at 100 ms)
+    const wall = Math.round(R.view.horizon) * R.w + R.w / 2;
+    expect(b.data[wall]).toBe(a.data[wall]);
+    expect(view(200).data[wall]).not.toBe(a.data[wall]);
+  });
+});
+
+describe('texture emissives throw the halo (FpTexture.glow)', () => {
+  const niche = (glow: boolean): FpTexture => {
+    const buf = new PixelBuffer(TEX, TEX).clear(PAL.stone[5]!);
+    const emissive = new Uint8Array(TEX * TEX);
+    for (let y = 30; y < 34; y++) {
+      for (let x = 30; x < 34; x++) {
+        buf.set(x, y, PAL.ember[2]!);
+        emissive[y * TEX + x] = 1;
+      }
+    }
+    return { id: `niche_${glow}`, buf, emissive, ...(glow ? { glow: true } : {}) };
+  };
+  const hall = (t: FpTexture): ReturnType<typeof buildFpMap> => buildFpMap({ rows: ['#####', '#...N', '#####'], legend: { '#': { wall: flat('w3', PAL.stone[6]!) }, N: { wall: t } }, floor: flat('f3', PAL.stone[4]!), ceiling: flat('c3', PAL.stone[3]!), wallHeight: 1 });
+  const shot = (t: FpTexture): { frame: PixelBuffer; glow: number } => {
+    const frame = R.render({ map: hall(t), camera: { x: 1.5, y: 1.5, angle: FACING.e }, sprites: [], lights: [], ambient: [0.3, 0.3, 0.34], fog: FOG.none, tMs: 0 }).frame.clone();
+    let glow = 0;
+    for (const a of R.g.actor) if (a & FP_GLOW) glow++;
+    return { frame, glow };
+  };
+
+  it('a painted tile that says `glow` marks its emissive texels and lifts the stone around them; a procedural tile is as it was', () => {
+    const plain = shot(niche(false));
+    const lit = shot(niche(true));
+    expect(plain.glow).toBe(0);
+    expect(lit.glow).toBeGreaterThan(0);
+    let lifted = 0;
+    let darker = 0;
+    for (let i = 0; i < lit.frame.data.length; i++) {
+      const d = lum(lit.frame.data[i]!) - lum(plain.frame.data[i]!);
+      if (d > 0) lifted++;
+      else if (d < 0) darker++;
+    }
+    expect(lifted).toBeGreaterThan(0);
+    expect(darker).toBe(0);
+    // the flame itself is unlit either way, and everything stays on the palette
+    for (let k = 0; k < lit.frame.data.length; k += 11) expect(isOnPalette(lit.frame.data[k]!)).toBe(true);
+    // a floor tile likewise
+    const floorGlow: FpTexture = { ...niche(true), id: 'ember_floor' };
+    const m2 = buildFpMap({ rows: ['#####', '#...#', '#####'], legend: { '#': { wall: flat('w4', PAL.stone[6]!) } }, floor: floorGlow, ceiling: flat('c4', PAL.stone[3]!) });
+    R.render({ map: m2, camera: { x: 1.5, y: 1.5, angle: FACING.e }, sprites: [], lights: [], ambient: [0.3, 0.3, 0.34], fog: FOG.none, tMs: 0 });
+    expect(R.g.actor.some((a) => (a & FP_GLOW) !== 0)).toBe(true);
+    expect(R.g.glowY1).toBeGreaterThanOrEqual(R.g.glowY0);
   });
 });

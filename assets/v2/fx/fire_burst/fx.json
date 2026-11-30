@@ -12,7 +12,8 @@
   "emissive": true,
   "space": "world",
   "replaces": [
-    "pyre"
+    "pyre",
+    "ember_volley"
   ],
   "pxPerUnit": 144
 }

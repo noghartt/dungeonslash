@@ -37,7 +37,7 @@ import { createHeroActor, heroLook } from '../../sprites';
 import type { ActorAnim, AnimTiming } from '../../sprites';
 import type { Scene, SceneContext } from '../../stage';
 import { enemyBlood, enemyCentred, enemyClip, enemyDistance, enemyFace, enemyGib, enemyHeight, enemyPoseOf, enemyPxPerUnit, enemySprite, partAnchor, type EnemyBody, type EnemyPose } from '../fp/actors';
-import { HERO_STATUS_AURAS, applyMind, artVersion, drawV2Screen, edgePulse, mindOf, mindSway, sceneLook, v2ScreenRole, type MindMoment, type ViewRect } from '../fp/common';
+import { HERO_STATUS_AURAS, applyMind, artVersion, drawV2Screen, edgePulse, mindOf, mindSway, RAISE_LIGHT, raiseLightAt, raisesLight, sceneLook, v2ScreenRole, type MindMoment, type ViewRect } from '../fp/common';
 import { EffectLayer, SPELL_RELEASE_MS, blockEffect, deathEffect, dodgeEffect, healEffect, hitEffect, spellEffect, statusEffect, type EffectSpec, type World } from '../fp/effects';
 import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame';
 import { addHeroLight, clipRuns, drawHeroView, heroAction, heroAnimClip, heroClip, heroLookOf, heroView, viewPoint, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
@@ -167,7 +167,8 @@ export class BattleScene implements Scene, Stage {
   private place: PlaceSpec | null = null;
   private roomKey = '';
   /** the hero's clip in progress */
-  private clip: { clip: HeroClip; at: number } | null = null;
+  /** the hero's clip; `gesture`: the light raised to look (not an action: it is held and lowered again) */
+  private clip: { clip: HeroClip; at: number; gesture?: boolean } | null = null;
   /** the hero steps in to strike / back: 0..1 */
   private lunge = 0;
   private lungeTween: { from: number; to: number; t: number; ms: number } | null = null;
@@ -338,6 +339,11 @@ export class BattleScene implements Scene, Stage {
     this.lungeTween = null;
     this.heroFled = 0;
     this.takeHero(view, hero);
+    // a fight that begins in the dark: the hero lifts their light at what comes out of it
+    if (view.turn === 0 && this.look && raisesLight(effectiveLight(view), this.look.ap.light)) {
+      const raise = heroAnimClip(this.look, 'raise_light');
+      if (raise) this.clip = { clip: raise, at: this.clock, gesture: true };
+    }
     for (const c of view.combatants) {
       if (!isStaged(c)) continue;
       if (!c.alive && !c.corpse) continue; // blown apart, eaten or dust: nothing lies there
@@ -1027,7 +1033,13 @@ export class BattleScene implements Scene, Stage {
     const t1 = performance.now();
 
     // the hero's clip: the hands play it, the view leans with what the body does
-    const playing: PlayingClip | null = this.clip ? { clip: this.clip.clip, tMs: this.clock - this.clip.at } : null;
+    let playing: PlayingClip | null = this.clip ? { clip: this.clip.clip, tMs: this.clock - this.clip.at } : null;
+    // the light raised as a fight begins in the dark: up, held, lowered again (fp/common `raiseLightAt`)
+    if (playing && this.clip?.gesture) {
+      const at = raiseLightAt(playing.clip.ms, playing.tMs, RAISE_LIGHT.holdMs * 0.55);
+      if (at === null) playing = this.clip = null;
+      else playing = { clip: playing.clip, tMs: at };
+    }
     const me = view?.combatants.find((c) => c.kind === 'hero');
     const still = !settings.peek().screenShake;
     const mind = this.hero

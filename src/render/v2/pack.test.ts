@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { CREATURE_TAGS, SPELLS } from '../../data/ids';
+import { EFFECTS } from '../fp/fx/combat/registry';
+import { HERO_STATUS_AURAS } from '../scenes/fp/common';
 import { discoverPack } from './discover';
 import { buildPack, packCounts, packFiles, packPath, parsePackJson } from './pack';
 import { FIXTURE_IMAGES, FIXTURE_JSON, fixturePack } from './__fixtures__/pack';
@@ -105,3 +108,47 @@ describe('the shipped FX sheets', () => {
     }
   });
 });
+
+// The polish pass (ADR 0036): the pack covers the whole fx layer. Every legacy combat effect has a world sheet,
+// every spell something to carry it across the hall, every status the hero can bear and every one-shot of the
+// hero's own body a screen sheet, and the roles the scenes replace a procedural pulse with are filled. (An empty
+// pack — a checkout without the generated art — passes: there is nothing to cover with.)
+describe('the shipped FX sheets cover the fx layer', () => {
+  const pack = discoverPack();
+  const claimed = (space: 'world' | 'screen'): Set<string> => new Set([...pack.fx.values()].filter((d) => d.space === space).flatMap((d) => d.replaces));
+  const shipped = pack.fx.size > 0;
+
+  it.runIf(shipped)('every combat effect has a world sheet', () => {
+    const world = claimed('world');
+    expect(Object.keys(EFFECTS).filter((id) => !world.has(id))).toEqual([]);
+  });
+
+  it.runIf(shipped)('every spell has a carrier for its flight, and every kind of creature a death', () => {
+    const world = claimed('world');
+    expect(SPELLS.filter((id) => !world.has(`flight:${id}`))).toEqual([]);
+    expect(CREATURE_TAGS.filter((tag) => !world.has(`death:${tag}`))).toEqual([]);
+    // what travels loops; what a creature leaves does not
+    for (const d of pack.fx.values()) {
+      if (d.replaces.some((r) => r.startsWith('flight:'))) expect(d.loop, `${d.id} loops`).toBe(true);
+      if (d.replaces.some((r) => r.startsWith('death'))) expect(d.loop, `${d.id} plays once`).toBe(false);
+    }
+  });
+
+  it.runIf(shipped)('the hero\'s own side has screen sheets: statuses, one-shots, the roles that replace a pulse', () => {
+    const screen = claimed('screen');
+    expect([...HERO_STATUS_AURAS].filter((id) => !screen.has(id))).toEqual([]);
+    expect(['heal', 'block', 'parry', 'potion', 'screen:hurt', 'screen:heal', 'screen:trap'].filter((id) => !screen.has(id))).toEqual([]);
+    for (const role of ['low_hp', 'darkness', 'madness', 'deaths_door']) expect(pack.fx.get(role)?.space, role).toBe('screen');
+    // borders are authored at the game's 2 px cluster and drawn 2× (a quarter of the memory of a 640 × 360 sheet)
+    for (const d of pack.fx.values()) if (d.space === 'screen') expect([d.frameW * (d.scale ?? 1), d.frameH * (d.scale ?? 1)], d.id).toEqual([640, 360]);
+  });
+
+  it.runIf(shipped)('the ambient sheets the rooms are staged with are there', () => {
+    for (const id of ['torch_flame', 'ember_drift', 'smoke_puff', 'dust_motes', 'water_drip']) expect(pack.fx.get(id)?.space, id).toBe('world');
+  });
+
+  it.runIf(pack.actors.has('skeleton_soldier'))('the skeleton soldier has a body-part mask at every rank (limb loss)', () => {
+    for (const r of pack.actors.get('skeleton_soldier')!.ranks) expect(r?.parts, r?.file).toMatch(/\.parts\.png$/);
+  });
+});
+

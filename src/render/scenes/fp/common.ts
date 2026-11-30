@@ -107,6 +107,40 @@ export function mindSway(mind: MindFxState | null, light: number, tMs: number): 
   return mind ? sway(mind, tMs, light) : { dx: 0, dy: 0 };
 }
 
+// ---- raising the light ---------------------------------------------------------------------------------------------
+//
+// The hands have a `raise_light` clip (the lantern or torch lifted to look: fp/viewmodels, and the v2 lantern's own
+// row) that nothing played. It is the hero LOOKING: on walking into a place that is dark (the light meter at or
+// under `darkAt`: shadowy and below), when the light sinks into a darker band while they stand there, when they
+// search or inspect something (a `check` of perception / search / trap sense), and as a fight begins in the dark.
+// The gesture is the clip, held, then played backwards — the same under both art sets.
+
+export const RAISE_LIGHT = {
+  /** the light meter at or under which a place is dark enough to raise the light on entering it */
+  darkAt: 50,
+  /** how long the light stays up, and how long it takes to come down again (ms) */
+  holdMs: 1300,
+  lowerMs: 380,
+} as const;
+
+/**
+ * Where in the `raise_light` clip (ms into it) the hands are, `sinceMs` after the hero began to raise the light:
+ * up at the clip's own pace, held on its last frame, lowered by playing it backwards. Null: the gesture is over
+ * (or has not begun).
+ */
+export function raiseLightAt(clipMs: number, sinceMs: number, holdMs: number = RAISE_LIGHT.holdMs, lowerMs: number = RAISE_LIGHT.lowerMs): number | null {
+  if (!(sinceMs >= 0) || clipMs <= 0) return null;
+  if (sinceMs < clipMs) return sinceMs;
+  if (sinceMs < clipMs + holdMs) return clipMs - 1;
+  const k = (sinceMs - clipMs - holdMs) / Math.max(1, lowerMs);
+  return k >= 1 ? null : Math.max(0, Math.round((clipMs - 1) * (1 - k)));
+}
+
+/** Does a hero carrying this light raise it on coming into a place lit like this? (No flame, nothing to raise.) */
+export function raisesLight(light: number, carried: { lit: boolean; kind: string }): boolean {
+  return carried.lit && carried.kind !== 'weapon' && carried.kind !== 'none' && light > 0 && light <= RAISE_LIGHT.darkAt;
+}
+
 // ---- assets v2 (ADR 0036): the art set, and screen-space sheets over the finished frame --------------------------
 
 /**

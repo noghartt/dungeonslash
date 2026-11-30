@@ -2142,6 +2142,7 @@ def bolt(k, spells, blend="add", tech=""):
 
 
 REPLACES["blood_burst"] = ["blood_rain", "hemoplague", "bite", "sanguine_lance"]
+REPLACES["fire_burst"] = ["pyre", "ember_volley"]
 REPLACES["low_hp"] = ["bleed", "blood_pact"]
 REPLACES["madness"] = ["cursed", "whispers_of_the_void", "eldritch_gaze", "umbral_step"]
 

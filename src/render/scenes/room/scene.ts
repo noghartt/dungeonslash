@@ -15,17 +15,22 @@ import type { GameState, RunEvent } from '../../../sim/types';
 import { PAL } from '../../pixel/palette';
 import type { Scene, SceneContext } from '../../stage';
 import { PRISTINE, enemyDistance, enemySprite } from '../fp/actors';
-import { applyMind, drawV2Screen, edgePulse, mindOf, mindSway, sceneLook, v2ScreenRole } from '../fp/common';
+import { applyMind, drawV2Screen, edgePulse, mindOf, mindSway, raiseLightAt, raisesLight, sceneLook, v2ScreenRole } from '../fp/common';
 import { COMPOSE_MS, ROOM_HORIZON, gameFrame } from '../fp/frame';
-import { addHeroLight, drawHeroView, heroClip, heroLookOf, heroView, type HeroLook, type PlayingClip } from '../fp/hero';
+import { lightBand } from '../../fp/types';
+import { addHeroLight, drawHeroView, heroAnimClip, heroClip, heroLookOf, heroView, type HeroLook, type PlayingClip } from '../fp/hero';
 import { placeAmbient, placeFog, placeKey, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 
+/** Light bands from bright to dark (fp/types `lightBand`). */
+const BAND_ORDER = ['radiant', 'dim', 'shadowy', 'dark', 'pitch_black'];
 const WALK_MS = 900;
 /** how far back (cells) the step into a room starts */
 const WALK_BACK = 0.28;
 const HURT_MS = 380;
 const HEAL_MS = 500;
 const SHAKE_MS = 300;
+/** how long the pack's `trap` border plays (assets v2) */
+const TRAP_MS = 660;
 
 /** Rooms the hero has already walked into this session: coming back from a fight or a side screen skips the step. */
 const walkedIn = new Set<string>();
@@ -55,6 +60,12 @@ export class RoomScene implements Scene {
   private walkStart = Number.NEGATIVE_INFINITY;
   private hurtAt = Number.NEGATIVE_INFINITY;
   private healAt = Number.NEGATIVE_INFINITY;
+  /** a trap sprung on the hero (assets v2: the pack's `trap` border) */
+  private trapAt = Number.NEGATIVE_INFINITY;
+  /** the hero raised their light to look (ambient time it began): on entering a dark room, when the light sinks, on a search */
+  private raiseAt = Number.NEGATIVE_INFINITY;
+  /** the light band the room was last seen in (a drop into a darker one raises the light) */
+  private band: string | null = null;
   private shakeUntil = 0;
   private off: (() => void) | null = null;
   /** composed frames so far (tests, profiling) */
@@ -69,6 +80,10 @@ export class RoomScene implements Scene {
     this.walkStart = Number.NEGATIVE_INFINITY;
     this.hurtAt = Number.NEGATIVE_INFINITY;
     this.healAt = Number.NEGATIVE_INFINITY;
+    this.trapAt = Number.NEGATIVE_INFINITY;
+    this.raiseAt = Number.NEGATIVE_INFINITY;
+    this.band = null;
+    this.handsAnim = null;
     this.shakeUntil = 0;
     this.off = appEvents.on('run', (events) => this.onRun(events));
     this.sync(gameStore.get());
@@ -91,9 +106,24 @@ export class RoomScene implements Scene {
   private onRun(events: readonly RunEvent[]): void {
     for (const e of events) {
       if (e.type === 'damage' && e.damageType !== 'stress') this.hurtAt = this.t;
-      if (e.type === 'trapSprung' && !e.avoided && settings.peek().screenShake) this.shakeUntil = this.t + SHAKE_MS;
+      if (e.type === 'trapSprung' && !e.avoided) {
+        this.trapAt = this.t;
+        if (settings.peek().screenShake) this.shakeUntil = this.t + SHAKE_MS;
+      }
       if (e.type === 'heal') this.healAt = this.t;
+      // a search, an inspection, a look for the trap: the hero holds the light up to see
+      if (e.type === 'check' && (e.check.stat === 'searchPower' || e.check.stat === 'trapSense' || e.check.attributes.includes('PER'))) this.raise();
     }
+    this.dirty = true;
+  }
+
+  /** Raise the light now (unless it is already up). Only a hero who carries a burning light does. */
+  private raise(at: number = this.t): void {
+    const light = this.look?.ap.light;
+    if (!light || !light.lit || light.kind === 'weapon' || light.kind === 'none') return;
+    const clip = this.look ? heroAnimClip(this.look, 'raise_light') : null;
+    if (clip && raiseLightAt(clip.ms, this.t - this.raiseAt) !== null && this.raiseAt <= this.t) return;
+    this.raiseAt = at;
     this.dirty = true;
   }
 
@@ -120,6 +150,16 @@ export class RoomScene implements Scene {
       const look = heroLookOf(s.hero, { light: s.run?.light ?? 100 });
       if (look.key !== this.look?.key) this.look = look;
     }
+    // the light: walking into a dark room the hero lifts it to see what is there (as the step in ends), and
+    // again whenever it sinks into a darker band while they stand in the room
+    const light = s.run?.light ?? 100;
+    const band = lightBand(light);
+    const entered = !!key && this.t - this.walkStart < 1 && this.walkStart > Number.NEGATIVE_INFINITY;
+    if (this.look) {
+      if (entered && this.raiseAt < this.walkStart && raisesLight(light, this.look.ap.light)) this.raise(this.walkStart + WALK_MS * 0.55);
+      else if (this.band !== null && band !== this.band && BAND_ORDER.indexOf(band) > BAND_ORDER.indexOf(this.band) && raisesLight(light, this.look.ap.light)) this.raise();
+    }
+    this.band = band;
   }
 
   update(dtMs: number): void {
@@ -176,7 +216,14 @@ export class RoomScene implements Scene {
     const hurt = t - this.hurtAt < HURT_MS;
     const still = !settings.peek().screenShake;
     // a blow taken outside a fight (a trap, hunger): the hands flinch
-    const clip: PlayingClip | null = hurt && look ? { clip: heroClip(look, { kind: 'hit' }), tMs: t - this.hurtAt } : null;
+    let clip: PlayingClip | null = hurt && look ? { clip: heroClip(look, { kind: 'hit' }), tMs: t - this.hurtAt } : null;
+    // … or hold their light up to look (a flinch comes first)
+    if (!clip && look) {
+      const raise = heroAnimClip(look, 'raise_light');
+      const at = raise ? raiseLightAt(raise.ms, t - this.raiseAt) : null;
+      if (raise && at !== null) clip = { clip: raise, tMs: at };
+    }
+    this.handsAnim = clip ? clip.clip.anim : null;
     const hero = look ? heroView(look, { tMs: t, light, clip, horizon: ROOM_HORIZON }) : null;
     if (look) addHeroLight(st, look, hero);
     const mind = s.hero ? mindOf(s.hero, { resting: run?.room?.type === 'rest', inCombat: false }, t) : null;
@@ -185,7 +232,7 @@ export class RoomScene implements Scene {
     // the mind and the dark, over the world and the hands
     if (mind) applyMind(buf, mind, light, t, { depth: frame.renderer.g.depth, horizon: st.camera.horizon ?? ROOM_HORIZON, still });
     // assets v2: the pack's screen-space sheets (border vignette, a blow taken, a heal)
-    drawV2Screen(buf, { tMs: t, light, gore: settings.peek().gore, ...(s.hero ? { stress: s.hero.mind.stress, afflicted: !!s.hero.mind.affliction } : {}), hurt: Math.max(0, 1 - (t - this.hurtAt) / HURT_MS), heal: Math.max(0, 1 - (t - this.healAt) / HEAL_MS) });
+    drawV2Screen(buf, { tMs: t, light, gore: settings.peek().gore, ...(s.hero ? { stress: s.hero.mind.stress, afflicted: !!s.hero.mind.affliction } : {}), hurt: Math.max(0, 1 - (t - this.hurtAt) / HURT_MS), heal: Math.max(0, 1 - (t - this.healAt) / HEAL_MS), trap: Math.max(0, 1 - (t - this.trapAt) / TRAP_MS) });
     // (assets v2: a `hurt` / `heal` sheet of the pack was drawn above in place of these pulses)
     if (hurt) {
       if (!v2ScreenRole('hurt', settings.peek().gore)) edgePulse(buf, PAL.blood[3]!, 0.7 * (1 - (t - this.hurtAt) / HURT_MS), 0.88);
