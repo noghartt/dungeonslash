@@ -1,0 +1,227 @@
+{
+ "id": "wooden_buckler",
+ "hand": "off",
+ "corner": "bottom-left",
+ "out": "assets/v2/viewmodels/wooden_buckler",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "frames": [
+    "wooden_buckler__guard.png",
+    "wooden_buckler__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "block": {
+   "frames": [
+    "wooden_buckler__guard.png",
+    "wooden_buckler__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dx": -4,
+     "dy": 6,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.71"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": -10,
+     "dy": 14,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.43"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1,
+     "dx": -3,
+     "dy": 4,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.43"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 0,
+     "dy": 16,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.71"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 2
+  },
+  "punch": {
+   "frames": [
+    "wooden_buckler__guard.png",
+    "wooden_buckler__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dx": -4,
+     "dy": 8,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.71"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": -14,
+     "dy": 20,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.43"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": 6,
+     "dy": -6,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.43"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": 4,
+     "dy": -4,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.43"
+     ]
+    },
+    {
+     "f": 1,
+     "dx": -6,
+     "dy": 10,
+     "extend": [
+      "bottom:-0.29",
+      "left:0.43"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 14,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.71"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 12,
+   "impactFrame": 2
+  },
+  "walk": {
+   "derive": {
+    "clip": "idle",
+    "frames": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "offsets": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      -1,
+      3
+     ],
+     [
+      -1,
+      2
+     ]
+    ],
+    "extend": [
+     "left",
+     "bottom"
+    ]
+   },
+   "fps": 10,
+   "loop": true
+  }
+ }
+}

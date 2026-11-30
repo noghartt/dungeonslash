@@ -1,0 +1,459 @@
+{
+ "id": "halberd",
+ "hand": "both",
+ "corner": "bottom-right",
+ "out": "assets/v2/viewmodels/halberd",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "frames": [
+    "halberd__guard.png",
+    "halberd__raised.png",
+    "halberd__impact.png",
+    "halberd__thrust.png",
+    "halberd__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "glint": {
+      "line": [
+       542,
+       231,
+       468,
+       59
+      ],
+      "t": 0.75,
+      "len": 16,
+      "width": 9,
+      "min_luma": 85
+     }
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "glint": {
+      "line": [
+       542,
+       231,
+       468,
+       59
+      ],
+      "t": 0.82,
+      "len": 16,
+      "width": 9,
+      "min_luma": 85
+     }
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "glint": {
+      "line": [
+       542,
+       231,
+       468,
+       59
+      ],
+      "t": 0.88,
+      "len": 16,
+      "width": 9,
+      "min_luma": 85
+     }
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "glint": {
+      "line": [
+       542,
+       231,
+       468,
+       59
+      ],
+      "t": 0.95,
+      "len": 16,
+      "width": 9,
+      "min_luma": 85
+     }
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "smash": {
+   "frames": [
+    "halberd__guard.png",
+    "halberd__raised.png",
+    "halberd__impact.png",
+    "halberd__thrust.png",
+    "halberd__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dy": -4,
+     "extend": [
+      "bottom:-0.48",
+      "right:0.46"
+     ]
+    },
+    {
+     "f": 1,
+     "extend_runs": true,
+     "dy": 14,
+     "extend": [
+      "right:0.93"
+     ]
+    },
+    {
+     "f": 1
+    },
+    {
+     "f": 1,
+     "extend_runs": true,
+     "rot": -12,
+     "pivot": [
+      600,
+      430
+     ],
+     "extend": [
+      "right:0.93"
+     ]
+    },
+    {
+     "f": 2,
+     "extend_runs": true,
+     "dx": 20,
+     "dy": -40,
+     "smear": {
+      "path": [
+       [
+        519,
+        3
+       ],
+       [
+        489,
+        13
+       ],
+       [
+        351,
+        319
+       ]
+      ],
+      "pivot": [
+       453,
+       258
+      ],
+      "width": 20
+     }
+    },
+    {
+     "f": 2,
+     "smear": {
+      "path": [
+       [
+        519,
+        3
+       ],
+       [
+        479,
+        181
+       ],
+       [
+        331,
+        359
+       ]
+      ],
+      "pivot": [
+       433,
+       298
+      ],
+      "width": 28
+     }
+    },
+    {
+     "f": 2,
+     "extend_runs": true,
+     "dy": 3,
+     "smear": {
+      "path": [
+       [
+        519,
+        3
+       ],
+       [
+        479,
+        181
+       ],
+       [
+        331,
+        362
+       ]
+      ],
+      "pivot": [
+       433,
+       301
+      ],
+      "width": 14,
+      "fade": true,
+      "min_t": 0.5
+     }
+    },
+    {
+     "f": 2,
+     "extend_runs": true,
+     "dy": 3
+    },
+    {
+     "f": 2,
+     "extend_runs": true,
+     "dx": 20,
+     "dy": 34
+    },
+    {
+     "f": 0,
+     "dy": 46,
+     "extend": [
+      "bottom:-0.48",
+      "right:0.46"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 14,
+     "extend": [
+      "bottom:-0.48",
+      "right:0.46"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 12,
+   "impactFrame": 5
+  },
+  "thrust": {
+   "frames": [
+    "halberd__guard.png",
+    "halberd__raised.png",
+    "halberd__impact.png",
+    "halberd__thrust.png",
+    "halberd__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dx": 10,
+     "dy": 14,
+     "extend": [
+      "bottom:-0.48",
+      "right:0.46"
+     ]
+    },
+    {
+     "f": 3,
+     "extend_runs": true,
+     "dx": 16,
+     "dy": 12
+    },
+    {
+     "f": 3,
+     "streak": {
+      "tip": [
+       257,
+       358
+      ],
+      "to": [
+       523,
+       225
+      ],
+      "width": 10
+     }
+    },
+    {
+     "f": 3,
+     "extend_runs": true,
+     "dx": -2,
+     "dy": -1,
+     "streak": {
+      "tip": [
+       255,
+       357
+      ],
+      "to": [
+       523,
+       225
+      ],
+      "width": 8,
+      "fade": true
+     }
+    },
+    {
+     "f": 3
+    },
+    {
+     "f": 3,
+     "extend_runs": true,
+     "dx": 18,
+     "dy": 20
+    },
+    {
+     "f": 0,
+     "dy": 40,
+     "extend": [
+      "bottom:-0.48",
+      "right:0.46"
+     ]
+    },
+    {
+     "f": 0,
+     "dy": 12,
+     "extend": [
+      "bottom:-0.48",
+      "right:0.46"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 12,
+   "impactFrame": 3
+  },
+  "block": {
+   "frames": [
+    "halberd__guard.png",
+    "halberd__raised.png",
+    "halberd__impact.png",
+    "halberd__thrust.png",
+    "halberd__block.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dx": -6,
+     "dy": -8,
+     "extend": [
+      "bottom:-0.48",
+      "right:0.46"
+     ]
+    },
+    {
+     "f": 4,
+     "extend_runs": true,
+     "dx": 8,
+     "dy": 12,
+     "extend": [
+      "right:-0.75"
+     ]
+    },
+    {
+     "f": 4
+    },
+    {
+     "f": 4,
+     "extend_runs": true,
+     "dx": 3,
+     "dy": 4,
+     "extend": [
+      "right:-0.75"
+     ]
+    },
+    {
+     "f": 4
+    },
+    {
+     "f": 4
+    },
+    {
+     "f": 0,
+     "dy": 20,
+     "extend": [
+      "bottom:-0.48",
+      "right:0.46"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 2
+  },
+  "walk": {
+   "derive": {
+    "clip": "idle",
+    "frames": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "offsets": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      -1,
+      3
+     ],
+     [
+      -1,
+      2
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      2
+     ]
+    ],
+    "extend": [
+     "right",
+     "bottom"
+    ]
+   },
+   "fps": 10,
+   "loop": true
+  }
+ }
+}

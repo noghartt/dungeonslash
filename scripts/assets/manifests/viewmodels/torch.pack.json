@@ -1,0 +1,585 @@
+{
+ "id": "torch",
+ "hand": "off",
+ "corner": "bottom-left",
+ "out": "assets/v2/viewmodels/torch",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "seq": [
+    {
+     "f": 0,
+     "flame": {
+      "base": [
+       80,
+       186
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 0,
+      "clear": [
+       50,
+       130,
+       120,
+       185
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "flame": {
+      "base": [
+       80,
+       186
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 1,
+      "clear": [
+       50,
+       130,
+       120,
+       185
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       80,
+       187
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 2,
+      "clear": [
+       50,
+       131,
+       120,
+       186
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       80,
+       187
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 3,
+      "clear": [
+       50,
+       131,
+       120,
+       186
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       80,
+       187
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 4,
+      "clear": [
+       50,
+       131,
+       120,
+       186
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "dy": 1,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       80,
+       187
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 5,
+      "clear": [
+       50,
+       131,
+       120,
+       186
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "flame": {
+      "base": [
+       80,
+       186
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 6,
+      "clear": [
+       50,
+       130,
+       120,
+       185
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "flame": {
+      "base": [
+       80,
+       186
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 7,
+      "clear": [
+       50,
+       130,
+       120,
+       185
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    }
+   ],
+   "fps": 10,
+   "loop": true,
+   "frames": [
+    "torch__guard.png"
+   ]
+  },
+  "raise_light": {
+   "seq": [
+    {
+     "f": 0,
+     "dx": 3,
+     "dy": -6,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       83,
+       180
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 2,
+      "clear": [
+       53,
+       124,
+       123,
+       179
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "dx": 7,
+     "dy": -14,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       87,
+       172
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 3,
+      "clear": [
+       57,
+       116,
+       127,
+       171
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "dx": 11,
+     "dy": -22,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       91,
+       164
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 4,
+      "clear": [
+       61,
+       108,
+       131,
+       163
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "dx": 14,
+     "dy": -28,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       94,
+       158
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 5,
+      "clear": [
+       64,
+       102,
+       134,
+       157
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "dx": 15,
+     "dy": -31,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       95,
+       155
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 6,
+      "clear": [
+       65,
+       99,
+       135,
+       154
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    },
+    {
+     "f": 0,
+     "dx": 16,
+     "dy": -32,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.79"
+     ],
+     "flame": {
+      "base": [
+       96,
+       154
+      ],
+      "h": 36,
+      "w": 8.5,
+      "phase": 7,
+      "clear": [
+       66,
+       98,
+       136,
+       153
+      ],
+      "clear_colors": [
+       "#e8462a",
+       "#ff7a36",
+       "#a65514",
+       "#eba52e",
+       "#ffb35c",
+       "#f5efda",
+       "#f8cf58",
+       "#fff0a8",
+       "#cf7a1c",
+       "#7a3a0e",
+       "#4f240a"
+      ]
+     }
+    }
+   ],
+   "fps": 10,
+   "hold": true,
+   "frames": [
+    "torch__guard.png"
+   ]
+  },
+  "walk": {
+   "derive": {
+    "clip": "idle",
+    "frames": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "offsets": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      -1,
+      3
+     ],
+     [
+      -1,
+      2
+     ]
+    ],
+    "extend": [
+     "left",
+     "bottom"
+    ]
+   },
+   "fps": 10,
+   "loop": true
+  }
+ },
+ "light": {
+  "color": "#ffb35c",
+  "radius": 3,
+  "flicker": 0.35,
+  "kind": "torch",
+  "hero": true,
+  "track": [
+   "#fff0a8",
+   "#f5efda"
+  ]
+ }
+}

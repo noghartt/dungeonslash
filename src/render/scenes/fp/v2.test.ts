@@ -522,7 +522,10 @@ describe('v2 hands behind the adapter', () => {
     const models = v2HandModels(look.ap);
     expect(v2ActingHand(models, legacyBlock)).toBe('main');
     expect(v2ActingHand(models, { anim: 'slash', hand: 'main' })).toBe('main');
-    expect(v2ActingHand(models, { anim: 'cast', hand: 'off' })).toBeNull();
+    // (a light held in the hand raises it for a spell, as the procedural lantern lifts and flares: its `raise_light`)
+    expect(v2ActingHand(models, { anim: 'cast', hand: 'off' })).toBe('off');
+    expect(v2HandClip(models.off!, 'off', { anim: 'cast', hand: 'off' })).toMatchObject({ name: 'raise_light', clip: { hold: false } });
+    expect(v2ActingHand(models, { anim: 'drink', hand: 'off' })).toBeNull();
     // the clip takes the sword row's timing, and the sword's cel changes while the lantern keeps to its idle
     const block = heroAnimClip(look, 'block')!;
     expect([block.hand, block.ms, block.impactMs]).toEqual(['off', 400, 200]);

@@ -99,6 +99,11 @@ export interface V2Need {
   creatures?: readonly string[];
   /** every view model and effect sheet (default true: they are few and every fight may ask for any) */
   shared?: boolean;
+  /**
+   * Only these view models instead of every one (the hero's hands: a view model sheet is tens of megabytes decoded,
+   * and the pack holds one per weapon). Effects still come with `shared`.
+   */
+  viewmodels?: readonly string[];
 }
 
 /** The PNGs (pack paths) a need asks for, sheets and emissive masks. No need at all: every image of the pack. */
@@ -123,7 +128,7 @@ export function packFiles(p: V2Pack, need?: V2Need): string[] {
     }
   }
   if (need.shared !== false) {
-    for (const v of p.viewmodels.values()) (add(v.file), add(v.emit));
+    for (const [id, v] of p.viewmodels) if (!need.viewmodels || need.viewmodels.includes(id)) (add(v.file), add(v.emit));
     for (const f of p.fx.values()) (add(f.file), add(f.emit));
   }
   return [...out];

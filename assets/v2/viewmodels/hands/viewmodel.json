@@ -1,0 +1,17 @@
+{
+  "id": "hands",
+  "hand": "both",
+  "corner": "bottom-center",
+  "file": "sheet.png",
+  "emit": "sheet.emit.png",
+  "frameW": 504,
+  "frameH": 246,
+  "offsetX": -68,
+  "offsetY": 0,
+  "clips": {
+    "idle": {"row": 0, "frames": 1, "fps": 1, "loop": true},
+    "pray": {"row": 1, "frames": 13, "fps": 10, "impactFrame": 7},
+    "bandage": {"row": 2, "frames": 14, "fps": 10, "impactFrame": 10}
+  },
+  "deckLift": false
+}

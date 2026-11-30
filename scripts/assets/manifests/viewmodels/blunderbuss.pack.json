@@ -1,0 +1,307 @@
+{
+ "id": "blunderbuss",
+ "hand": "off",
+ "corner": "bottom-left",
+ "out": "assets/v2/viewmodels/blunderbuss",
+ "deckLift": false,
+ "indexed": true,
+ "root": "/Users/noghartt/www/dungeonslash/local/assets-v2/viewmodels2/layers",
+ "clips": {
+  "idle": {
+   "frames": [
+    "blunderbuss__guard.png",
+    "blunderbuss__aim.png",
+    "blunderbuss__reload.png",
+    "blunderbuss__aimfire.png"
+   ],
+   "seq": [
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0,
+     "dy": 1
+    },
+    {
+     "f": 0
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 4,
+   "loop": true
+  },
+  "shoot": {
+   "frames": [
+    "blunderbuss__guard.png",
+    "blunderbuss__aim.png",
+    "blunderbuss__reload.png",
+    "blunderbuss__aimfire.png"
+   ],
+   "seq": [
+    {
+     "f": 1,
+     "dx": -6,
+     "dy": 10,
+     "extend": [
+      "bottom:-0.18",
+      "left:0.25"
+     ]
+    },
+    {
+     "f": 3
+    },
+    {
+     "f": 1,
+     "rot": -7,
+     "pivot": [
+      96,
+      276
+     ],
+     "extend": [
+      "bottom:-0.18",
+      "left:0.25"
+     ],
+     "flash": {
+      "at": [
+       201,
+       148
+      ],
+      "r": 11,
+      "dir": -50,
+      "seed": 2
+     },
+     "smoke": {
+      "at": [
+       204,
+       154
+      ],
+      "r": 7,
+      "age": 0.1
+     }
+    },
+    {
+     "f": 1,
+     "rot": -3,
+     "pivot": [
+      96,
+      276
+     ],
+     "extend": [
+      "bottom:-0.18",
+      "left:0.25"
+     ],
+     "smoke": {
+      "at": [
+       206,
+       150
+      ],
+      "r": 8,
+      "age": 0.35
+     }
+    },
+    {
+     "f": 1,
+     "smoke": {
+      "at": [
+       208,
+       144
+      ],
+      "r": 9,
+      "age": 0.6
+     }
+    },
+    {
+     "f": 1,
+     "smoke": {
+      "at": [
+       210,
+       138
+      ],
+      "r": 10,
+      "age": 0.85
+     }
+    },
+    {
+     "f": 0,
+     "dy": 12,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.79"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 1
+  },
+  "reload": {
+   "frames": [
+    "blunderbuss__guard.png",
+    "blunderbuss__aim.png",
+    "blunderbuss__reload.png",
+    "blunderbuss__aimfire.png"
+   ],
+   "seq": [
+    {
+     "f": 0,
+     "dy": 10,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.79"
+     ]
+    },
+    {
+     "f": 2,
+     "dy": 24,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.68"
+     ]
+    },
+    {
+     "f": 2,
+     "dy": 4,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.68"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 2,
+     "dy": 3,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.68"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 2,
+     "dy": 3,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.68"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 2,
+     "dy": 3,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.68"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 2,
+     "dx": -1,
+     "dy": -2,
+     "extend": [
+      "bottom:-0.25",
+      "left:0.68"
+     ]
+    },
+    {
+     "f": 2
+    },
+    {
+     "f": 0,
+     "dy": 16,
+     "extend": [
+      "bottom:-0.21",
+      "left:0.79"
+     ]
+    },
+    {
+     "f": 0
+    }
+   ],
+   "fps": 10,
+   "impactFrame": 10
+  },
+  "walk": {
+   "derive": {
+    "clip": "idle",
+    "frames": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "offsets": [
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      0,
+      0
+     ],
+     [
+      0,
+      2
+     ],
+     [
+      -1,
+      3
+     ],
+     [
+      -1,
+      2
+     ]
+    ],
+    "extend": [
+     "left",
+     "bottom"
+    ]
+   },
+   "fps": 10,
+   "loop": true
+  }
+ }
+}
