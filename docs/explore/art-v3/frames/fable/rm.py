@@ -167,7 +167,8 @@ def march(scene, ro, rd, tmax=120.0, steps=200, relax=0.92, focal=343.0, t0=0.02
         if act.size == 0:
             break
         ta = t[act]
-        d = scene.dist(ro + rd[act] * ta[:, None])
+        o = ro if np.ndim(ro) == 1 else ro[act]
+        d = scene.dist(o + rd[act] * ta[:, None])
         done = d < (0.35 * ta / focal + 2e-4)
         ta = ta + np.where(done, 0, d * relax)
         t[act] = ta
