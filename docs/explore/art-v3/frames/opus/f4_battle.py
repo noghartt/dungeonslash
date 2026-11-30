@@ -315,14 +315,16 @@ def priest(cv):
 
 
 def zealot(cv):
-    f = figs.Fig(cv, 498, 221, 86, key=(-0.5, 0.1, 0.8), key_k=0.55, rim=(0.6, -1.0), rimcol='blood.5', amb=0.12,
+    f = figs.Fig(cv, 498, 221, 86, key=(-0.5, 0.1, 0.8), key_k=0.55, rim=(0.3, -1.0), rimcol='blood.6', amb=0.12,
                  fog=0.2, fogcol='violet.2')
-    # legs and loincloth
-    for s, (kx, fx) in ((-1, (-0.1, -0.15)), (1, (0.09, 0.13))):
-        m, n = f.cap((s * 0.06, 0.48), (kx, 0.25), 0.05, 0.04)
+    f.terminator = 0.3
+    # back leg straight and planted, the front leg striding with a bent knee
+    for (hip, knee, foot) in [((-0.05, 0.48), (-0.11, 0.25), (-0.17, 0.03)), ((0.06, 0.47), (0.18, 0.28), (0.21, 0.03))]:
+        m, n = f.cap(hip, knee, 0.05, 0.04)
         f.shade(m, SKIN, n=n)
-        m, n = f.cap((kx, 0.25), (fx, 0.03), 0.04, 0.035)
+        m, n = f.cap(knee, foot, 0.04, 0.035)
         f.shade(m, SKIN, n=n)
+    f.lean = (0.48, 0.16)  # the body leans into the swing
     loin = f.poly([(-0.13, 0.52), (0.13, 0.52), (0.1, 0.33), (0.02, 0.3), (-0.08, 0.34)])
     f.shade(loin, ['night.0', 'bone.0', 'bone.1', 'bone.2', 'bone.3'], radius=0.03, extra=f.folds(0.1, 0.03, 9, 0.15))
     # torso, bare and scourged
@@ -371,16 +373,18 @@ def zealot(cv):
 
 
 def executioner(cv):
-    f = figs.Fig(cv, 404, 241, 132, key=(-0.6, 0.1, 0.75), key_k=0.6, rim=(-0.5, -1.0), rimcol='blood.5', amb=0.1,
+    f = figs.Fig(cv, 404, 241, 132, key=(-0.6, 0.1, 0.75), key_k=0.6, rim=(0.5, -1.0), rimcol='blood.6', amb=0.1,
                  fog=0.1, fogcol='violet.2')
-    # boots and legs, wide stance
-    for s in (-1, 1):
-        m, n = f.cap((s * 0.08, 0.42), (s * 0.15, 0.2), 0.07, 0.055)
+    f.terminator = 0.3
+    # weight on his left leg (screen right, straight under the hip); the right leg out and bent
+    for (hip, knee, foot) in [((-0.09, 0.42), (-0.21, 0.22), (-0.27, 0.04)), ((0.07, 0.44), (0.085, 0.22), (0.075, 0.04))]:
+        m, n = f.cap(hip, knee, 0.07, 0.055)
         f.shade(m, LEATH, n=n)
-        m, n = f.cap((s * 0.15, 0.2), (s * 0.17, 0.04), 0.055, 0.06)
+        m, n = f.cap(knee, foot, 0.055, 0.06)
         f.shade(m, ['night.0', 'stone.1', 'stone.2', 'stone.4', 'stone.5'], n=n)
-        boot = f.blob((s * 0.18, 0.025), 0.07, 0.03)
+        boot = f.blob((foot[0] + 0.01, 0.025), 0.07, 0.03)
         f.shade(boot[0], ['night.0', 'stone.1', 'stone.2', 'stone.4'], n=boot[1])
+    f.lean = (0.42, -0.14)  # hips tilt, the torso leans toward the axe
     # the apron: heavy leather from the chest to the knees, stained
     apron = f.poly([(-0.15, 0.68), (0.15, 0.68), (0.19, 0.4), (0.17, 0.2), (-0.17, 0.2), (-0.19, 0.4)])
     stain = smooth(0.55, 0.62, pix.fbm(cv.X / 6, cv.Y / 9, 3, 13)) * 0.25
@@ -431,7 +435,8 @@ def executioner(cv):
 
 
 def cultist(cv):
-    f = figs.Fig(cv, 226, 286, 194, key=(-0.55, 0.15, 0.8), key_k=0.7, rim=(0.5, -1.0), rimcol='blood.5', amb=0.1)
+    f = figs.Fig(cv, 226, 286, 194, key=(-0.85, 0.05, 0.5), key_k=0.85, rim=(0.6, -1.0), rimcol='blood.6', amb=0.06)
+    f.terminator = 0.32
     X, Y = cv.X, cv.Y
     # feet under the ragged hem
     for s in (-1, 1):
@@ -511,6 +516,15 @@ def cultist(cv):
     sickle = cv.poly(outer + inner)
     f.shade(sickle, STEELR, radius=0.01, key_k=0.6)
     f.flat(pix.edge_toward(sickle, 0, 1, cv.s, 0.8) * sickle, 'steel.7')
+    # the torch warms his near side; the rose window behind him draws a hot rim on the far side and the hood
+    tx_, ty_ = 100, 190
+    warm = np.clip(1 - np.hypot(X - tx_, Y - ty_) / 260.0, 0, 1)
+    near_edge = pix.edge_toward(f.all, -1.0, 0.2, cv.s, 2.0) * f.all
+    cv.put(near_edge * smooth(0.2, 0.45, warm), C('rust.5'))
+    cv.put(pix.edge_toward(f.all, -1.0, 0.2, cv.s, 1.0) * f.all * smooth(0.35, 0.55, warm), C('gold.4'))
+    far_rim = pix.edge_toward(f.all, 0.7, -0.7, cv.s, 1.0) * f.all
+    cv.put(far_rim, C('blood.6'))
+    cv.put(pix.edge_toward(f.all, 0.2, -1.0, cv.s, 1.0) * f.all * (Y < f.P(0, 0.85)[1]), C('gold.5'))
     f.shadow(0.42, 0.7)
     return f, eyes
 

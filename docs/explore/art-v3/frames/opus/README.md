@@ -13,9 +13,9 @@ per-frame palette proposal was needed). Each PNG has a nearest-neighbour `@2x`. 
 | 01 | Arrival vista | The gibbet road above Gravenhold; the Crimson Cathedral on its crag under the blood moon | Gravenhold + Cathedral | `01-vista-gibbet-road.png` |
 | 02 | Great hall | The sunken nave: shafts through the broken vault, a colossal drowned saint (head and hands) in a vesica window, a monk with the red lamp for scale | Drowned Abbey | `02-hall-sunken-nave.png` |
 | 03 | 12.3 | 0.7 | 24.2 | 37.7 | 0.94 | 1.28 | 24 / 54 / 16 / 5 / 1 | 57 | 1.1 | (151, 236) lantern |
-| 04 | 15.2 | 12.3 | 37.0 | 37.7 | 1.99 | 0.69 | 37 / 33 / 24 / 4 / 1 | 69 | 0.6 | (260, 107) rose window |
-| 05 | 12.8 | 5.6 | 20.2 | 32.2 | 1.62 | 0.86 | 20 / 61 / 14 / 5 / 0 | 49 | 5.9 | (377, 126) face + window |
-| 06 | 15.1 | 5.9 | 25.2 | 26.6 | 0.97 | 0.92 | 25 / 45 / 27 / 1 / 2 | 66 | 0.3 | (293, 235) fire |
+| 04 | 15.2 | 13.7 | 37.7 | 37.7 | 1.94 | 0.67 | 38 / 31 / 24 / 5 / 2 | 68 | 0.7 | (254, 105) rose window |
+| 05 | 12.8 | 6.5 | 23.3 | 37.7 | 1.63 | 1.07 | 23 / 58 / 13 / 5 / 0 | 46 | 5.6 | (380, 124) face + window |
+| 06 | 15.1 | 4.9 | 24.9 | 26.6 | 0.96 | 0.92 | 25 / 45 / 27 / 1 / 2 | 66 | 0.3 | (293, 235) fire |
 
 ## Technique (shared)
 
@@ -54,9 +54,9 @@ centroid of the brightest 2 % (the focal light). Every pixel of every frame is a
 | 01 | 15.2 | 0.5 | 11.1 | 54.9 | 2.00 | 0.61 | 11 / 62 / 16 / 10 / 0 | 45 | 0.8 | (393, 106) moon |
 | 02 | 12.8 | 0.0 | 10.6 | 57.0 | 1.22 | 0.58 | 11 / 67 / 16 / 1 / 5 | 43 | 3.5 | (270, 150) window + aisle |
 | 03 | 12.3 | 0.7 | 24.2 | 37.7 | 0.94 | 1.28 | 24 / 54 / 16 / 5 / 1 | 57 | 1.1 | (151, 236) lantern |
-| 04 | 15.2 | 12.3 | 37.0 | 37.7 | 1.99 | 0.69 | 37 / 33 / 24 / 4 / 1 | 69 | 0.6 | (260, 107) rose window |
-| 05 | 12.8 | 5.6 | 20.2 | 32.2 | 1.62 | 0.86 | 20 / 61 / 14 / 5 / 0 | 49 | 5.9 | (377, 126) face + window |
-| 06 | 15.1 | 5.9 | 25.2 | 26.6 | 0.97 | 0.92 | 25 / 45 / 27 / 1 / 2 | 66 | 0.3 | (293, 235) fire |
+| 04 | 15.2 | 13.7 | 37.7 | 37.7 | 1.94 | 0.67 | 38 / 31 / 24 / 5 / 2 | 68 | 0.7 | (254, 105) rose window |
+| 05 | 12.8 | 6.5 | 23.3 | 37.7 | 1.63 | 1.07 | 23 / 58 / 13 / 5 / 0 | 46 | 5.6 | (380, 124) face + window |
+| 06 | 15.1 | 4.9 | 24.9 | 26.6 | 0.96 | 0.92 | 25 / 45 / 27 / 1 / 2 | 66 | 0.3 | (293, 235) fire |
 
 All six pass the brief's value targets (median ≥ 12, near-black ≤ 15 %). Frame 03's edge/centre > 1 is on purpose:
 the near walls are lit by the hero's lantern (warm near), the centre holds the cold far light. Frames 02 and 05
@@ -126,6 +126,10 @@ counter-example's "vector" feel of all six — clean capsule limbs, regular fold
 box; the ref-11 wizard has painted folds and a lit face of far higher density. The cold moon shaft barely reads.
 **Second pass:** the torch rises higher, gripped by a gloved fist (four fingers across the stave, thumb over,
 knuckle lights from the flame) on a dark wool sleeve with a turned cuff; the halo ring round the flame is gone.
+**Third pass (coordinator):** rank 1 has a hard terminator from the torch (figs.py `terminator`), the torch
+warms his near edge, the rose window behind draws a hot red/gold rim on his far side and hood; the executioner
+stands in contrapposto (weight on one straight leg, the other out and bent, the torso leaning to the axe) and the
+zealot leans into his swing (figs.py `lean`, a shear of the body above the hips).
 
 ### 05 — Boss reveal: the Tidebound Abbess (refs 11, 14, 08)
 The only frame without the ray caster: four flat-value depth layers of columns and arches in teal fog (ref 14), a
@@ -137,6 +141,13 @@ with closed eyes running water, the Pearl reliquary, a chatelaine of verdigris b
 her forearm into the water, two tentacles of the high tide. **Falls short:** the habit still reads partly as a
 striped curtain; her left arm is a plain tube; the bells are tiny; the background left half is generic.
 **Second pass:** no ordered dither below L\* 13–17 (speckle 14 % → 5.9 %).
+**Third pass (coordinator: she was the weakest figure):** `abbess_v2` — a scallop **shell crown** of eleven
+verdigris ribs with bells on its rim behind the head; a readable drowned face (sunken sockets with blank pale
+eyes, brows, a nose ridge lit by the lamp, a half-open mouth, water running from the eyes, barnacles on the far
+cheek) in an oval wimple; shoulders and a veil with a silhouette; the raised arm with its hanging sleeve and a
+fist on the lamp ring; the other forearm across the waist, a pale hand on the anchor chain; every part lit by two
+lights — the lamp's red in four stepped clusters on the near side and the fold ridges facing it, the window's
+teal on the far-side folds — with a 1 px teal rim (red on the lamp side); her reflection breaks in row ripples.
 
 ### 06 — Respite: the chapel of ex-votos (refs 12, 02, 13)
 Ray-cast roofless chapel (ragged wall tops, a pointed doorway): the fire is a strong point light, the offering
@@ -146,8 +157,9 @@ door, with a cold light patch and haze pouring in. Three strings of offerings al
 hearts (one painted with a wound), eyes, legs, arms, hands — lit by the fire with distance; the sexton seated with
 his back to us (wide hat with a candle stub on the brim, coat with a satchel strap, spade leaning): our hook "the
 body as an offering" and Fable's sexton identity, not a tricorn. **Falls short:** the hook still deserves a closer wall;
-the floor's cold patch is weak; the figure is a silhouette with a rim and no interior detail. **Second pass:**
-offerings a third larger; the near walls fall into the dark away from the fire (the near frame darkest and
+the floor's cold patch is weak; the figure is a silhouette with a rim and no interior detail. **Second and third passes:**
+offerings a third larger; the sexton now has a firelit side (a hard terminator down the coat, warm on the left,
+cold folds on the right); the near walls fall into the dark away from the fire (the near frame darkest and
 calmest), the cold haze only beyond the fire; no ordered dither below L\* 13–17 (speckle 7.4 % → 0.3 %).
 
 ## Which technique got closest
