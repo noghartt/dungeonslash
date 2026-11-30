@@ -148,6 +148,12 @@ async function take(browser, base, id, frames, dir) {
       }
       await stepFrames(page, 1);
       await shoot(page, join(dir, pad(k) + '.png'));
+      // A second negative of the exact same instant, before the DOM plates are laid over
+      // the sprite. Used only for the field-note detail strip; the full view keeps the HUD.
+      if (dungeon && id !== 'care') {
+        const canvas = await page.$eval('[data-testid="stage-canvas"]', (el) => el.toDataURL('image/png'));
+        writeFileSync(join(dir, `detail-${pad(k)}.png`), Buffer.from(canvas.split(',')[1], 'base64'));
+      }
     }
     await checkPage(page, sink, id);
     const a = (await renderShotAudio(page, [{ id, at, len: frames / 30 }]))[id];
