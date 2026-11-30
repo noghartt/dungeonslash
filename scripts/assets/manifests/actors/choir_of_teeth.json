@@ -1,0 +1,240 @@
+{
+ "id": "choir_of_teeth",
+ "class": "actor",
+ "heightUnits": 1.6,
+ "date": "2026-11-30",
+ "worker": "enemies-ossuary",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)",
+   "local/assets-v2/enemies/ghoul/still.png (slice sprite)"
+  ],
+  "takes": [
+   "choir_of_teeth_a.png (chosen)",
+   "choir_of_teeth_b.png"
+  ],
+  "raw": "local/assets-v2/enemies/stills/choir_of_teeth/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab49027/CnKbsHHBebqjlEbGAZ2Ec_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached: style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in the same dungeon, the Ossuary). slice-skeleton-soldier.png and slice-ghoul.png are FINISHED enemy sprites of the same game and dungeon: match their pixel scale, 1-pixel dark outline, cluster style, value range, muted grim palette and level of detail exactly, so the new creature clearly belongs to the same set. Use the attachments for STYLE ONLY; do not copy their composition, background or lighting darkness.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as choir_of_teeth_a.png and choir_of_teeth_b.png.\n\nASSET: THE CHOIR OF TEETH, a BOSS: a towering gothic ARCH made of thousands of FUSED HUMAN JAWBONES and teeth (yellowed mandibles stacked like bricks, rows of old teeth everywhere), its face full of SINGING MOUTHS: rows of small open mouths high up near the top of the arch, and three great gaping bass mouths low down. In front of the arch, in the middle, stands THE CONDUCTOR: a gaunt, tall, thin figure made of jaws and bones, one bony arm raised holding a thigh-bone as a baton, and a glowing VIOLET VOID in its open chest where a heart should be (the brightest light). At its feet a great toothed MAW gapes open in the floor, and a long fleshy toothed TONGUE curls out of it toward the viewer. Eerie, macabre, monumental; bone and tooth in yellowed ivory and grey with dark sockets and dark violet shadows.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The whole thing is centred horizontally: the arch of jaws is about 1.4 times as wide as it is tall, it spans about 82% of the image width and its top reaches about 62% of the image height above the floor line; the conductor's feet, the arch's base and the maw sit on one floor line about 8% above the bottom edge. Green margin all around. Straight front view facing the viewer, no perspective tilt, symmetric.\n\nPIXEL SCALE: drawn on a coarse grid of about 400x400 art pixels for the whole image (each art pixel about 2-3 screen pixels square, the arch about 270 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft cool-neutral key light from the upper front-left and a thin cold blue-violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours; grime, rust, rot and dark stains; no cheerful saturated colours, no clean shapes. Grim not gore: no blood, no wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0,
+  "date": "2026-11-30"
+ },
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py (idle breathing and hit flinch made in code from the still).",
+ "rejected": {
+  "attack_take1": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-377d-7a62-b8e8-f0fb8236b4e4",
+   "date": "2026-11-30T13:18:33",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49027/CnKbsHHBebqjlEbGAZ2Ec_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The monster attacks the viewer, who stands in front of it. Anticipation: the skeletal conductor raises its bone baton high and holds it there while every mouth in the arch opens wide. Strike: very fast, it brings the baton down hard; at that moment all the mouths in the wall snap shut and the long toothed tongue whips forward at the camera. Recovery: the tongue slowly curls back and the mouths open again. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49044/NOpq4eaLZ-nTO2vjQX4Jj_4PALJTk9.mp4",
+   "seed": 561222974,
+   "raw": "local/assets-v2/enemies/choir_of_teeth/clips/attack_take1/video.mp4",
+   "params": {
+    "audio": false
+   },
+   "why": "rejected: the camera pushed in until the arch filled the frame (cut at every edge from 0:01 on)"
+  }
+ },
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d45-eaa2-7522-be93-41498dcaff98",
+   "date": "2026-11-30T13:24:46",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49027/CnKbsHHBebqjlEbGAZ2Ec_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut: the camera never moves closer. The whole arch of jawbones stays exactly the same size and in exactly the same place the whole time, its base fixed on the floor. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. Only the conductor, the mouths and the tongue move: the skeletal conductor raises its bone baton high and holds it there while every mouth in the arch opens wide; then it brings the baton down hard, all the mouths snap shut at once and the long toothed tongue lashes up out of the floor maw and whips from side to side in front of the arch; then the tongue slowly sinks back into the maw and the mouths open again. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab4905c/Qjeo6XIjgOKWooWtlzcxu_Zg53HxlP.mp4",
+   "seed": 1773001902,
+   "raw": "local/assets-v2/enemies/choir_of_teeth/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d40-3a27-73c1-923e-723793608f77",
+   "date": "2026-11-30T13:18:33",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49027/CnKbsHHBebqjlEbGAZ2Ec_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The monster is destroyed: the violet light in the conductor's chest goes out, the conductor crumbles, and the whole arch of jawbones cracks and collapses downward in a landslide of jaws and teeth into a low heap of bones on the floor. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49047/uza-TIzdPPPJm3XH-a828_sHlBoMam.mp4",
+   "seed": 41371349,
+   "raw": "local/assets-v2/enemies/choir_of_teeth/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "usd_total": 0.45,
+ "pack": {
+  "root": "local/assets-v2/enemies/choir_of_teeth",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 938,
+  "anchorX": 510,
+  "headY": 279,
+  "palette": {
+   "size": 32
+  },
+  "dist": {
+   "1": 2.0
+  },
+  "glow": {
+   "box": [
+    470,
+    420,
+    560,
+    510
+   ],
+   "hue": [
+    0.18,
+    -0.15
+   ],
+   "hueTol": 0.5,
+   "minL": 0.5,
+   "minC": 0.15,
+   "maxBlob": 6000,
+   "blobL": 0.5,
+   "blobC": 0.18,
+   "colors": [
+    "874f96",
+    "ab72b4"
+   ],
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0.0,
+     "y": 0.78,
+     "color": "#ab72b4",
+     "radius": 1.2,
+     "flicker": 0.2
+    }
+   ]
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "src": "still",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 2,
+    "pivot": 0.6,
+    "sway": 0
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     12,
+     24,
+     30,
+     33,
+     36,
+     39,
+     45,
+     51,
+     57,
+     63,
+     69,
+     78,
+     87
+    ],
+    "fps": 10,
+    "impactFrame": 8,
+    "align": "hold",
+    "glowBox": [
+     380,
+     300,
+     640,
+     600
+    ],
+    "despeckle": 10
+   },
+   "cast": {
+    "synth": "seq",
+    "seq": [
+     [
+      "attack",
+      0
+     ],
+     [
+      "attack",
+      1
+     ],
+     [
+      "attack",
+      2
+     ],
+     [
+      "attack",
+      3
+     ],
+     [
+      "attack",
+      3
+     ],
+     [
+      "attack",
+      2
+     ],
+     [
+      "attack",
+      1
+     ],
+     [
+      "attack",
+      0
+     ]
+    ],
+    "fps": 8,
+    "impactFrame": 3
+   },
+   "hit": {
+    "synth": "flinch",
+    "src": "still",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.03,
+    "squash": 0.03
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "pick": [
+     0,
+     21,
+     33,
+     39,
+     42,
+     45,
+     48,
+     51,
+     54,
+     57,
+     63,
+     72
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowBox": [
+     380,
+     300,
+     640,
+     600
+    ],
+    "glowUntil": 3
+   }
+  }
+ }
+}

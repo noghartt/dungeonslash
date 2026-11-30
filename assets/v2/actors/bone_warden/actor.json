@@ -1,0 +1,85 @@
+{
+ "id": "bone_warden",
+ "heightUnits": 1.55,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 410,
+   "cellH": 420,
+   "anchorX": 205,
+   "anchorY": 389,
+   "dist": 2.0
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 328,
+   "cellH": 336,
+   "anchorX": 164,
+   "anchorY": 311
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 234,
+   "cellH": 241,
+   "anchorX": 117,
+   "anchorY": 223
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 184,
+   "cellH": 189,
+   "anchorX": 92,
+   "anchorY": 174
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 14,
+   "fps": 10,
+   "impactFrame": 8
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 12,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 10,
+   "fps": 8,
+   "impactFrame": 4
+  },
+  "block": {
+   "row": 5,
+   "frames": 6,
+   "fps": 6,
+   "loop": true
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.0,
+   "y": 0.95,
+   "color": "#ffb35c",
+   "radius": 1.4,
+   "flicker": 0.25
+  }
+ ]
+}

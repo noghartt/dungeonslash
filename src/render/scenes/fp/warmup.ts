@@ -72,7 +72,10 @@ export function celTime(clip: { ms: number; frames: number }, f: number): number
 
 const pretty = (id: string): string => id.replace(/_/g, ' ');
 
-/** The creatures a level of a dungeon can field: its roster, its elites, the level's boss, and what a room may hide. */
+/**
+ * The creatures a level of a dungeon can field: its roster, its elites, the level's boss, what a room may hide, and
+ * the hero's own summoned thrall.
+ */
 export function creaturesOf(dungeon: DungeonId, depth: number): string[] {
   const out = new Set<string>();
   try {
@@ -84,6 +87,8 @@ export function creaturesOf(dungeon: DungeonId, depth: number): string[] {
     /* an unknown dungeon has nothing to warm */
   }
   out.add('mimic');
+  // the skeleton the bone_thrall spell (a scroll any hero may read) raises at the hero's side
+  out.add('summoned_bone_thrall');
   return [...out];
 }
 

@@ -1,0 +1,206 @@
+{
+ "id": "vicar_sanguis_beast",
+ "class": "actor",
+ "heightUnits": 1.5,
+ "date": "2026-11-30",
+ "worker": "enemies-cathedral",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still and repair frames; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py; idle and hit rows made in code from the still where the pack says \"synth\".",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)"
+  ],
+  "takes": [
+   "vicar_sanguis_beast_a.png (chosen)",
+   "vicar_sanguis_beast_b.png"
+  ],
+  "raw": "local/assets-v2/enemies-cathedral/stills/vicar_sanguis_beast/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab49034/e1XpMxIRci6hnxb6Su8l4_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached:\n- style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in another dungeon of the same game). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood). Do not copy its composition, background, characters or lighting darkness.\n- slice-sprite.png is one of our own finished enemy sprites of the same game on green (a skeleton soldier). Match its pixel-art rendering, pixel size, outline, level of detail, value range and the framing on the green square (centred, feet near the bottom, generous margins). Do not copy its character.\n\nThis enemy belongs to the CRIMSON CATHEDRAL, a desecrated gothic cathedral: crimson velvet and cloth, old gold and brass, tallow wax and candle drips, incense smoke, stained glass; sacred and profane, grim and macabre, not gory.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as vicar_sanguis_beast_a.png and vicar_sanguis_beast_b.png.\n\nASSET: a full-body boss, the VICAR-BEAST: the old Vicar transformed into a hulking, hunched WEREWOLF-LIKE THING, much bigger than a man. A huge hunched back and shoulders; a long wolfish head with a lengthened jaw full of yellowed fangs, two small GLOWING amber eyes, a wild PALE matted mane of long white hair (what is left of the old man's hair); mangy grey-violet hide with bald patches and the ribs showing; rags of a deep-crimson mantle and torn white lace still hanging from the shoulders and hips; digitigrade wolf legs with big clawed feet; very long arms hanging to the knees ending in long hooked TALONS, heavy gold bishop's RINGS still on its fingers; a tarnished gold pectoral of an open eye on a chain at its throat. Facing the viewer, crouched forward, arms hanging slightly apart. Chunky readable silhouette: the mane, the long arms and the talons clearly separated from the body.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 66-70% of the image height, its feet about 7% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, planted stance, the weapon or hands clearly separated from the body.\n\nPIXEL SCALE: drawn on a coarse grid of art pixels (each art pixel about 3 screen pixels square, the figure about 240-255 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft warm candle-gold key light from the upper front-left and a thin cold violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours (the crimson is a deep, dusty, old-blood crimson, the gold is tarnished old gold); grime, wax, soot, rust and dark red stains; no cheerful saturated colours, no clean shapes. Grim not gore: no fresh blood, no open wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0
+ },
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d41-915c-7193-b602-72aed06cbc43",
+   "date": "2026-11-30T13:20:01",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49034/e1XpMxIRci6hnxb6Su8l4_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The hulking wolf-beast attacks the viewer, who stands right in front of it. Anticipation: it rears up and spreads its long taloned arms wide, jaws gaping, and holds for a moment. Strike: very fast, it lunges its upper body at the camera and slashes both talons down across in front of it. Recovery: it slowly settles back into its hunched starting crouch. It keeps facing the viewer and does not turn sideways. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49045/GzeK622xqPJJ1-KU_RKh3_Sdg9EPot.mp4",
+   "seed": 1413401446,
+   "raw": "local/assets-v2/enemies-cathedral/vicar_sanguis_beast/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d41-9589-7270-8dfb-0ed09d4b3efc",
+   "date": "2026-11-30T13:20:02",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49034/e1XpMxIRci6hnxb6Su8l4_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The hulking wolf-beast dies: first it jerks back sharply as if struck by a heavy blow (maned head thrown back, arms flinching out); then it howls, staggers, crashes to its knees and falls sideways onto the floor, and lies still; its glowing amber eyes fade out. It ends lying still on the floor. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49047/wzuV03g_4ce9p6HiT1xoF_fp13iskg.mp4",
+   "seed": 777461531,
+   "raw": "local/assets-v2/enemies-cathedral/vicar_sanguis_beast/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [
+  {
+   "file": "repair/strike_a.png",
+   "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+   "inputs": [
+    "clips/attack/frames/f001.png (start.png)",
+    "clips/attack/frames/f049.png (windup.png)",
+    "clips/attack/frames/f067.png (end.png)"
+   ],
+   "why": "Wan drew white slash marks over the strike (raw frames 51-63) and the rear-up left the frame; this in-between of the talon sweep replaces them",
+   "takes": [
+    "repair/strike_a.png",
+    "repair/strike_b.png"
+   ],
+   "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image). Make TWO takes and save them in THIS working directory as `strike_a.png` and `strike_b.png` (960x960, the same size as the inputs). Do not edit or create any other files.\n\nAttached (our own frames of one pixel-art sprite animation: a hulking werewolf-like beast with a pale mane, crimson rags and gold rings, attacking the viewer in a first-person game; the viewer is the camera):\n- start.png: frame 0, the idle crouch: this sets the SIZE and POSITION of the figure (head size, feet on the floor).\n- windup.png: frame A, the anticipation: it rears up with both taloned arms raised high and wide.\n- end.png: frame B, the end of the slash: both long arms crossed low in front of its body.\n\nDraw the missing IN-BETWEEN frame of a fast double talon slash AT THE VIEWER: both long arms sweep down and inward in front of its chest toward the camera, halfway between windup.png and end.png, the hooked talons spread, crisp, foreshortened and drawn a little larger because they are nearer to the camera, the jaws gaping, the glowing amber eyes on the viewer, the upper body leaning toward the camera over bent legs. The feet stay planted on the same spot as in start.png, the figure the same size as in start.png, everything inside the image with a green margin on every side. Same creature, the same design, colours and crisp pixel-art style. Crisp and solid: NO motion blur, NO smear, NO speed lines, NO white slash marks, NO trails, no blood. Perfectly flat pure #00FF00 green background, no shadow, no floor, no effects.\n",
+   "usd": 0,
+   "date": "2026-11-30"
+  }
+ ],
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies-cathedral/vicar_sanguis_beast",
+  "canvas": 1024,
+  "still": "still.png",
+  "dist": {
+   "1": 2.0
+  },
+  "rankDistances": {
+   "1": 2.0
+  },
+  "footY": 951,
+  "anchorX": 502,
+  "headY": 250,
+  "headBox": [
+   400,
+   248,
+   620,
+   470
+  ],
+  "palette": {
+   "size": 34
+  },
+  "glow": {
+   "box": [
+    482,
+    336,
+    552,
+    370
+   ],
+   "minL": 0.55,
+   "minC": 0.1,
+   "blobL": 0.6,
+   "blobC": 0.12,
+   "colors": [
+    "ffb35c",
+    "fff0a8"
+   ],
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0.0,
+     "y": 1.25,
+     "color": "#ffb35c",
+     "radius": 0.35,
+     "flicker": 0.1
+    }
+   ]
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 3,
+    "pivot": 0.45,
+    "sway": 1,
+    "ramp": 0.15
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     9,
+     15,
+     18,
+     21,
+     27,
+     33,
+     36,
+     "repair/strike_a.png",
+     72,
+     75,
+     78,
+     87
+    ],
+    "fps": 10,
+    "impactFrame": 8,
+    "align": "hold",
+    "fix": {
+     "9": 0.94
+    },
+    "glowBox": [
+     380,
+     250,
+     640,
+     480
+    ]
+   },
+   "hit": {
+    "synth": "flinch",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.04,
+    "squash": 0.022,
+    "flash": "f5efda"
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "ground": 0,
+    "pick": [
+     0,
+     9,
+     12,
+     15,
+     21,
+     27,
+     36,
+     45,
+     48,
+     51,
+     54,
+     57,
+     63,
+     75
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowBox": [
+     380,
+     250,
+     700,
+     800
+    ],
+    "glowUntil": 9
+   }
+  }
+ }
+}

@@ -1,0 +1,30 @@
+{
+ "id": "u2",
+ "class": "ui",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d47-1cf9-7983-803e-1e1f988e5955",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (square 1024x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an UI WIDGET SHEET for a dark gothic pixel-art dungeon crawler: 9 separate small interface pieces laid out in a strict grid of 3 rows x 3 columns (equal square cells); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a 32 x 32 pixel canvas and upscaled with nearest-neighbour: big crisp square pixels of one size, 3-4 tones per material, lit from the upper left.\nFlat interface pieces for the game HUD, seen straight from the front (no perspective), simple and bold. The pieces:\n\nThe 9 objects, row by row, left to right:\nRow 1: (1) an EQUIPMENT SLOT: a square recessed socket with a thin bevelled dark iron rim (darker at the top and left inside, like a hole), the inside flat near-black indigo; (2) an INVENTORY GRID CELL: a flat square tile of very dark slate with a thin slightly lighter line along its top and left edges and a near-black line along its bottom and right edges, nothing else; (3) a PORTRAIT FRAME: a thin square picture frame of dark iron with small tarnished brass ornaments at the four corners; the inside of the frame is EMPTY: pure flat green like the background.\nRow 2: (4) a round crimson WAX SEAL stamped with a skull; (5) a wrought-iron CORNER BRACKET ornament for the top-left corner of a window: an L shape with a small curl; (6) a TOOLTIP frame: a square with a thin pale bone-coloured line border, a tiny diamond at each corner, the inside flat near-black.\nRow 3: (7) a horizontal DIVIDER: a thin straight dark iron rod with a small diamond stud in its centre and a small knob at each end, very wide and very flat; (8) a horizontal DIVIDER made of one long thin pale bone with a knuckle at each end, very wide and very flat; (9) a BUTTON plate: a wide flat rectangular plaque of dark indigo iron with a bevelled rim and a tiny rivet in each corner, twice as wide as tall.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "pieces": [
+  "slot",
+  "cell",
+  "portrait",
+  "seal",
+  "corner (not used: mush at 9 px)",
+  "tooltip",
+  "divider",
+  "divider-bone",
+  "button"
+ ],
+ "cleanup": {
+  "cmd": "nix develop -c node scripts/assets/dump_legacy_skin.mjs LEGACY && python scripts/assets/pack_skin.py --frames u1/sheet.png --widgets u2/sheet.png --legacy LEGACY --items 1x/item",
+  "process": "chroma-key, cut by measured grid, box reduce in linear light so the corner ornament is the slice, grade (steel / brown / tan), nearest palette colour inside a material plan, calm tiling fill for the centres; states and rarity lines derived on the palette ramps; small pieces = the procedural geometry on the night ramp (see pack_skin.py)"
+ }
+}

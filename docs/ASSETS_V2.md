@@ -19,7 +19,9 @@ assets/v2/                      shipped, committed, small (true 1x pixel art on 
   viewmodels/<id>/              hero first-person layers, see §2.3 (ids: lantern, longsword, …)
   fx/<id>/                      effect sheets, see §2.4
   backdrops/<id>.png            vistas / skies / mattes seen through openings
-  scenes/<id>/                  full-screen painted scenes, see §2.5 (title, village, map, loading, interiors)
+  icons/                        icon atlases + icons.json, see §2.5 (items, relics, skills, spells, statuses, wounds)
+  ui/                           the UI skin atlas + ui.json, see §2.5 (`--ds-skin-*` frames and images)
+  scenes/<id>/                  full-screen painted scenes, see §2.6 (title, village, map, loading, interiors)
 scripts/assets/                 the pipeline (tools, manifests, packer)
   manifests/<class>/<id>.json   how each asset was made: prompts, refs, model, seed, cleanup params (§3)
 local/assets-v2/                NOT committed (main checkout): raw downloads, videos, frames, spend ledger
@@ -57,6 +59,10 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
 * Size per rank: the figure's height in px = `heightUnits × 343 / dist`, dist = 1.5 / 2.5 / 3.5 / 4.5 cells
   (a 0.85-unit human: 194 / 117 / 83 / 65 px). Each rank is re-pixelized from the high-res source at its own height
   (never shrink the rank-1 pixels).
+* Optional per rank: `"dist"` = the distance the sheet is authored for when the creature does not stand at its
+  rank's distance — a size-2 boss stands centred at 2.0 at rank 1 (the registry's `fpEnemyDistance`), the hero's
+  summoned thrall close in front of the camera (`ALLY_STANCE`, 1.15 / 1.5). The figure is then
+  `heightUnits × 343 / dist` px tall and the cel's `pxPerUnit` is `343 / dist` (drawn 1:1 where it stands).
 * Clips: `idle` (loop) and `attack` are required; `hit`, `dying`, `cast`, `block`, `dodge` optional. Missing clips
   fall back inside v2 (`cast`→`attack`, `block`/`dodge`→`idle`, `hit`→ idle frame 0 with a flinch offset,
   `dead` = last `dying` frame); a creature with no `actor.json` uses its legacy billboard.
@@ -117,7 +123,36 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
 * Effects can also be code (the runtime's v2 FX layer: glow sprites, god rays, light pools, border pulses) — the
   pack is for what reads better drawn (blood bursts, gore chunks, sparks, smoke, spell bursts).
 
-### 2.5 Scenes (`scenes/<id>/scene.json`)
+### 2.5 Icons and UI skin (`icons/icons.json`, `ui/ui.json`)
+
+```json
+{ "sheets": { "items": "items.png", "relics": "relics.png", "skills": "skills.png", "small": "small.png" },
+  "icons": { "item/longsword": ["items", 0, 0, 24, 96], "relic/aldrics_oath": ["relics", 48, 0, 24, 96],
+             "skill/slash": ["skills", 0, 0, 24, 24], "skill/enemy_bite": ["skills", 24, 0, 24, 24],
+             "spell/pyre": ["skills", 48, 0, 24, 24], "status/bleed": ["small", 0, 0, 12, 12] } }
+```
+
+```json
+{ "sheets": { "skin": "skin.png" },
+  "frames": { "panel-iron": { "at": ["skin", 0, 0, 44, 44], "slice": [8, 8, 8, 8], "fill": true, "repeat": "repeat", "pad": 1 } },
+  "images": { "cell": ["skin", 44, 0, 24, 24], "portrait-frame-48": ["skin", 68, 0, 48, 48] } }
+```
+
+* Icon keys are `<family>/<id>`, values `[sheet, x, y, w, h]`. Sizes are the icon seam's (ADR 0018) and are not
+  negotiable: `item/<ItemBaseId>` and `relic/<relicId>` are `(w·24) × (h·24)` of the base, UNROTATED, with a 2 px
+  clear margin (the engine draws the rarity glow and corners there — never bake a rarity cue); `skill/<id>`,
+  `skill/enemy_<family>` (the pictogram families of `skillFamily`, src/render/icons/art/skills.ts) and
+  `spell/<id>` are 24 × 24; `status/`, `wound/`, `mind/`, `attr/`, `ui/` are 12 × 12. A picture of another size is
+  never shown. A relic without a picture shows its base's; an enemy skill shows its family's.
+* Skin frames are CSS `border-image` sources: `slice` = top, right, bottom, left in source pixels and MUST equal
+  the slices of the procedural frame of that name (src/render/icons/skin/frames.ts) — the image may be any size
+  that leaves a centre; images (tiles, bar strips, seals, dividers) must have the procedural image's size, except
+  `ghost-*` (centred, any size) and `portrait-frame-<32|48|64>` (square, laid over the hero's bust).
+* Packers: `scripts/assets/pack_icons.py` (`build` cuts sheets of many icons on chroma green and reduces them,
+  `small` renders the hand-pixelled 12 px icons of `scripts/assets/icons_small/small.py`, `pack` writes the
+  atlases) and `scripts/assets/pack_skin.py` (needs `dump_legacy_skin.mjs` for the procedural sizes and slices).
+
+### 2.6 Scenes (`scenes/<id>/scene.json`)
 
 The screens that are not first-person dungeon art: the animated **title**, the **village** hub, the level **map**'s
 desk and vellum, the **loading** niche, the shop **interiors**. Contract, table of scenes and how to make one:
@@ -262,6 +297,14 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   Screen-space sheets (`"space": "screen"`, 640×360 or centred by anchor) take a role by id or by `screen:<role>`
   in `replaces`: `vignette`, `darkness` (light ≤ 25), `madness` (stress ≥ 100 or afflicted), `low_hp` (< 35 % HP),
   `deaths_door`, `hurt`, `heal`.
+* **Icons and skin** (src/render/v2/icons.ts; the icon seam src/render/icons and the skin provider src/ui/art ask
+  it first). The atlases are fetched once, at boot or at the first question under the v2 set; until they arrive,
+  for whatever the pack lacks, and under `legacy`, the procedural art is shown. Cached icon canvases keep their
+  identity and are REPAINTED IN PLACE when the set is switched or the atlas arrives; whoever copies an icon's
+  pixels into its own canvas lists `useIconsVersion()` (src/ui/base/icon.tsx; `<Icon>` does) or `iconsVersion()`
+  in its effect. The rarity cue, the body diagram, tree nodes, mind / attribute / UI glyphs, the cursors and the
+  hero's bust stay procedural under both sets (state-driven or drawn for 12 px). `gallery.html#icons` and `#ui`
+  show the pack (`v2_*` sheets); a unit test checks every rectangle, size and slice of the committed pack.
 * **Scenes** (`src/render/v2/scenes.ts`; drawn by `src/render/env/v2`, the map scene and the loading scene). Their
   stills come with the boot (two asynchronous steps of the boot job: the loading niche first, then everything else
   in one batch) or, after a later switch to v2, when a screen first asks; a screen whose still is missing,

@@ -1,0 +1,158 @@
+{
+ "id": "blood_cultist",
+ "class": "actor",
+ "heightUnits": 0.9,
+ "date": "2026-11-30",
+ "worker": "enemies-cathedral",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still and repair frames; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py; idle and hit rows made in code from the still where the pack says \"synth\".",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)"
+  ],
+  "takes": [
+   "blood_cultist_a.png (chosen)",
+   "blood_cultist_b.png"
+  ],
+  "raw": "local/assets-v2/enemies-cathedral/stills/blood_cultist/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab4903d/f1PIQoHv0lwAswP3XdhQV_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached:\n- style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in another dungeon of the same game). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood). Do not copy its composition, background, characters or lighting darkness.\n- slice-sprite.png is one of our own finished enemy sprites of the same game on green (a skeleton soldier). Match its pixel-art rendering, pixel size, outline, level of detail, value range and the framing on the green square (centred, feet near the bottom, generous margins). Do not copy its character.\n\nThis enemy belongs to the CRIMSON CATHEDRAL, a desecrated gothic cathedral: crimson velvet and cloth, old gold and brass, tallow wax and candle drips, incense smoke, stained glass; sacred and profane, grim and macabre, not gory.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as blood_cultist_a.png and blood_cultist_b.png.\n\nASSET: a full-body BLOOD CULTIST enemy, a parishioner of the cathedral's blood cult. A tall POINTED crimson cowl (a hood rising to a soft point) over a gaunt, bled-white face with sunken shadowed eyes and thin lips, the face clearly readable inside the hood; a long ragged robe of deep old-blood crimson wool, torn and darkened at the hem with dark red stains and drips of grey tallow wax; a knotted rope girdle with a small tarnished brass medallion of a single weeping eye hanging from it, and a stub of black candle tied at the hip; sleeves pushed back over bare, bled-white forearms crossed with old pale scars; bare dirty feet. In its right hand (the viewer's left) it holds a curved SACRIFICIAL KNIFE low at its side: a bone grip, a small brass guard and a crescent-moon blade, blade pointing down; its left hand (the viewer's right) hangs open with long thin fingers. Chunky readable silhouette: the pointed hood, the knife clearly separated from the robe, the robe flaring a little at the feet.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 60-64% of the image height, its feet about 7% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, planted stance, the weapon or hands clearly separated from the body.\n\nPIXEL SCALE: drawn on a coarse grid of art pixels (each art pixel about 3 screen pixels square, the figure about 200-210 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft warm candle-gold key light from the upper front-left and a thin cold violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours (the crimson is a deep, dusty, old-blood crimson, the gold is tarnished old gold); grime, wax, soot, rust and dark red stains; no cheerful saturated colours, no clean shapes. Grim not gore: no fresh blood, no open wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0
+ },
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d46-3d20-7dd3-8a7c-cba15f23f513",
+   "date": "2026-11-30T13:25:07",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab4903d/f1PIQoHv0lwAswP3XdhQV_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The hooded blood cultist stabs at the viewer, who stands right in front of it. Anticipation: it raises the curved knife high beside its hooded head with its right hand, blade pointing down, the left hand reaching forward, and holds for a moment. Strike: very fast, it leans its upper body forward and stabs the knife down and forward toward the viewer. Recovery: it slowly straightens back into its starting pose, the knife low at its side. It keeps facing the viewer and does not turn sideways. No blood, no particles, no splashes, no flashes, no slash trails, no speed lines, no added effects. It stays at the same distance from the camera and does not come closer.",
+   "video": "https://v3b.fal.media/files/b/0ab4905f/dlPwHDEQ4ERgpW_KaC24J_qOp4a5eB.mp4",
+   "seed": 262301000,
+   "raw": "local/assets-v2/enemies-cathedral/blood_cultist/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d46-4140-7e11-a10d-9eda7c24bd5f",
+   "date": "2026-11-30T13:25:08",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab4903d/f1PIQoHv0lwAswP3XdhQV_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The hooded blood cultist dies: first it stiffens and shudders, recoiling (hood and shoulders snapping back, arms flinching out); then it drops the knife, sinks to its knees and collapses sideways onto the floor, the crimson robe spreading, and lies still. It ends lying still on the floor. No blood, no particles, no splashes, no flashes, no slash trails, no speed lines, no added effects. It stays at the same distance from the camera and does not come closer.",
+   "video": "https://v3b.fal.media/files/b/0ab4905f/YuR6sGDc1Y2BRi4Dbwo0g_P5zsGkoI.mp4",
+   "seed": 770099480,
+   "raw": "local/assets-v2/enemies-cathedral/blood_cultist/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [
+  {
+   "file": "repair/strike_b.png",
+   "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+   "inputs": [
+    "clips/attack/frames/f001.png (start.png)",
+    "clips/attack/frames/f044.png (windup.png)",
+    "clips/attack/frames/f063.png (end.png)"
+   ],
+   "why": "Wan drew a red slash smear over the stab (raw frames 45-58); this crisp stab replaces them",
+   "takes": [
+    "repair/strike_a.png",
+    "repair/strike_b.png"
+   ],
+   "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image). Make TWO takes and save them in THIS working directory as `strike_a.png` and `strike_b.png` (960x960, the same size as the inputs). Do not edit or create any other files.\n\nAttached (our own frames of one pixel-art sprite animation: a hooded blood cultist in a ragged crimson robe stabbing at the viewer with a curved knife in a first-person game; the viewer is the camera):\n- start.png: frame 0, the idle pose: this sets the SIZE and POSITION of the figure (head size, feet on the floor).\n- windup.png: frame A: the knife coming down from above the hood.\n- end.png: frame B, the follow-through: the knife low in front of the hips.\n\nDraw the missing IN-BETWEEN frame, the moment of the STAB AT THE VIEWER: the cultist leans forward a little and thrusts the curved knife straight forward at the camera at chest height, the arm extended toward the viewer, the blade foreshortened and drawn a little larger because it is nearer to the camera, the other hand clawing forward, the pale face inside the pointed hood. The feet stay planted on the same spot as in start.png, the figure the same size as in start.png, everything inside the image with a green margin on every side. Same character, the same design, colours and crisp pixel-art style. Crisp and solid: NO motion blur, NO smear, NO speed lines, NO red slash marks, NO trails, no blood. Perfectly flat pure #00FF00 green background, no shadow, no floor, no effects.\n",
+   "usd": 0,
+   "date": "2026-11-30"
+  }
+ ],
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies-cathedral/blood_cultist",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 951,
+  "anchorX": 527,
+  "headY": 313,
+  "headBox": [
+   470,
+   310,
+   600,
+   450
+  ],
+  "palette": {
+   "size": 32
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 3,
+    "pivot": 0.5,
+    "sway": 1,
+    "ramp": 0.15
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     15,
+     21,
+     30,
+     40,
+     43,
+     "repair/strike_b.png",
+     62,
+     66,
+     72,
+     80,
+     87
+    ],
+    "fps": 10,
+    "impactFrame": 6,
+    "align": "hold",
+    "minBlob": 2500
+   },
+   "hit": {
+    "synth": "flinch",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.04,
+    "squash": 0.025,
+    "flash": "f5efda"
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "ground": 0,
+    "pick": [
+     0,
+     12,
+     18,
+     30,
+     36,
+     42,
+     48,
+     54,
+     60,
+     63,
+     66,
+     69,
+     75,
+     87
+    ],
+    "fps": 10,
+    "align": "hold"
+   }
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "id": "tidebound_abbess",
+ "heightUnits": 1.56,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 376,
+   "cellH": 306,
+   "anchorX": 188,
+   "anchorY": 305,
+   "dist": 2
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 300,
+   "cellH": 245,
+   "anchorX": 150,
+   "anchorY": 244
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 216,
+   "cellH": 176,
+   "anchorX": 108,
+   "anchorY": 175
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 166,
+   "cellH": 137,
+   "anchorX": 83,
+   "anchorY": 136
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 12,
+   "fps": 10,
+   "impactFrame": 6
+  },
+  "hit": {
+   "row": 2,
+   "frames": 5,
+   "fps": 14
+  },
+  "dying": {
+   "row": 3,
+   "frames": 10,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 10,
+   "fps": 10,
+   "impactFrame": 6
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0,
+   "y": 0.78,
+   "color": "#ff3a44",
+   "radius": 0.41,
+   "flicker": 0.12
+  }
+ ]
+}

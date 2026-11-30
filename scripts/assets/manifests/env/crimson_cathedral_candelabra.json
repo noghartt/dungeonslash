@@ -1,0 +1,37 @@
+{
+  "id": "candelabra",
+  "dungeon": "crimson_cathedral",
+  "source": "cat1/sheet.png",
+  "model": "Codex gpt-image-2",
+  "endpoint": "Codex image_generation",
+  "request_id": "01a22d36-d9d7-7740-93f0-263ad3cbb425",
+  "date": "2026-11-30",
+  "prompt": "$imagegen\nGenerate using image generation, save resulting PNG as sheet.png in current directory. One exactly square 2 by 2 atlas: four equal square quadrants, no labels, gutters, borders. In reading order top-left, top-right, bottom-left, bottom-right: wide low walnut church pew, ornate carved end panels, front three-quarter | wide stone altar draped in oxblood frontal and 2 tall UNLIT ivory candles, one at EACH end | tall standing brass three-branch candelabrum with three UNLIT ivory candles | lone crimson and gold swallowtail banner on horizontal rod hanging from central cord. Each subject entirely separate and isolated, with a generous margin in its own quadrant on pure #00ff00 green chroma background. No floor, shadows, text or perspective tilt. These are albedo game assets with readable charcoal midtones and small silver or gold highlights, NOT baked in darkness.\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.",
+  "refs": [],
+  "cost_usd": 0,
+  "quadrant": 2,
+  "cleanup": {
+    "body": [
+      51,
+      118
+    ],
+    "gain": 1.22,
+    "cold": false,
+    "wicks": [
+      [
+        9,
+        20
+      ],
+      [
+        29,
+        9
+      ],
+      [
+        48,
+        20
+      ]
+    ],
+    "frames": 8,
+    "method": "chroma, trim, box sample, palette-v2, layered flames and suspended sway"
+  }
+}

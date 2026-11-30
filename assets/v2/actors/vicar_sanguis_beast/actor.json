@@ -1,0 +1,73 @@
+{
+ "id": "vicar_sanguis_beast",
+ "heightUnits": 1.5,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 374,
+   "cellH": 328,
+   "anchorX": 187,
+   "anchorY": 314,
+   "dist": 2.0
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 300,
+   "cellH": 263,
+   "anchorX": 150,
+   "anchorY": 252
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 214,
+   "cellH": 188,
+   "anchorX": 107,
+   "anchorY": 180
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 168,
+   "cellH": 147,
+   "anchorX": 84,
+   "anchorY": 140
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 13,
+   "fps": 10,
+   "impactFrame": 8
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 14,
+   "fps": 10
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.0,
+   "y": 1.25,
+   "color": "#ffb35c",
+   "radius": 0.35,
+   "flicker": 0.1
+  }
+ ]
+}

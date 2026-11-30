@@ -171,7 +171,8 @@ export function v2ActorWhole(id: string | undefined): boolean {
 }
 
 /**
- * One cel of an actor: trimmed to its pixels, origin between the feet, authored for its rank's distance. Null
+ * One cel of an actor: trimmed to its pixels, origin between the feet, authored for its rank's distance (or the
+ * sheet's own `dist`: a size-2 boss at 2.0). Null
  * when the rank has no sheet, it is not decoded, or the cel lies outside it.
  */
 export function v2ActorCel(id: string, rank: V2Rank, clip: string, frame: number): FpSprite | null {
@@ -183,7 +184,7 @@ export function v2ActorCel(id: string, rank: V2Rank, clip: string, frame: number
     if (!def || !sheet || !row || !img || !v2ActorReady(id, rank)) return null;
     const cel = cutCel(img, sheet.emit ? v2Image(sheet.emit) : undefined, frame * sheet.cellW, row.row * sheet.cellH, sheet.cellW, sheet.cellH);
     if (!cel) return null;
-    const pxPerUnit = FP_FOCAL / RANK_DIST[rank];
+    const pxPerUnit = FP_FOCAL / (sheet.dist ?? RANK_DIST[rank]);
     const box = opaqueBox(cel.buf);
     if (!box) return { buf: EMPTY, ox: 0, oy: 0, pxPerUnit };
     const buf = cel.buf.crop(box.x, box.y, box.w, box.h);

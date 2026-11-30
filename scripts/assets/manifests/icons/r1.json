@@ -1,0 +1,102 @@
+{
+ "id": "r1",
+ "class": "icons",
+ "family": "relic",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d45-f534-7c33-abe5-de350fb212a5",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (square 1024x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 14 separate item icons laid out in a strict grid of 4 rows x 4 columns (equal square cells); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other; the last 2 cells of the last row stay empty green. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\n\nThe 14 objects, row by row, left to right:\nRow 1: (1) a ROSARY necklace of blood-red beads looped in a circle with a gold cross and a tiny crown of thorns; (2) a black iron RING with a large glowing blood-red gem held by claw prongs, a drop of blood falling from it; (3) a round black MEDALLION with a wide-open glowing violet eye in the centre, dark tendrils around the rim; (4) a small anatomical red HEART inside a cage of silver bars, hanging from a short chain.\nRow 2: (5) a NECKLACE that is a hangman noose knot tied from pale bone beads; (6) a small SILVER TONGUE pendant hanging from a fine silver chain; (7) a black iron RING cracked in two and riveted back together with two bright rivets; (8) a gold signet RING crusted with several mismatched small gems (red, blue, green, violet).\nRow 3: (9) a hollow yellowed bone RING dripping one drop of amber marrow; (10) a silver MEDALLION holding one large pale-blue glass teardrop; (11) a thin glowing golden halo bent into a RING, shining; (12) a gold MEDALLION shaped like a smiling sun face with short rays.\nRow 4: (13) a brass MEDALLION with an eye that has three stacked eyelids, teal iris; (14) a large pale glowing PEARL with a faint eye-like swirl, held in a coral and silver claw pendant.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  4,
+  4
+ ],
+ "ids": [
+  "martyrs_rosary",
+  "vicars_covenant",
+  "eye_of_the_abyss",
+  "heart_of_the_beast",
+  "the_hangmans_knot",
+  "the_silver_tongue",
+  "the_oathbreakers_band",
+  "the_magpies_hoard",
+  "the_marrow_ring",
+  "the_tear_of_saint_ines",
+  "the_stolen_halo",
+  "the_jolly_sun",
+  "the_third_lid",
+  "pearl_of_the_tide"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {},
+  "sizes": {
+   "martyrs_rosary": [
+    24,
+    24
+   ],
+   "vicars_covenant": [
+    24,
+    24
+   ],
+   "eye_of_the_abyss": [
+    24,
+    24
+   ],
+   "heart_of_the_beast": [
+    24,
+    24
+   ],
+   "the_hangmans_knot": [
+    24,
+    24
+   ],
+   "the_silver_tongue": [
+    24,
+    24
+   ],
+   "the_oathbreakers_band": [
+    24,
+    24
+   ],
+   "the_magpies_hoard": [
+    24,
+    24
+   ],
+   "the_marrow_ring": [
+    24,
+    24
+   ],
+   "the_tear_of_saint_ines": [
+    24,
+    24
+   ],
+   "the_stolen_halo": [
+    24,
+    24
+   ],
+   "the_jolly_sun": [
+    24,
+    24
+   ],
+   "the_third_lid": [
+    24,
+    24
+   ],
+   "pearl_of_the_tide": [
+    24,
+    24
+   ]
+  }
+ }
+}

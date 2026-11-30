@@ -1,0 +1,84 @@
+{
+ "id": "r7",
+ "class": "icons",
+ "family": "relic",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d48-20d6-78b1-86c0-36adf267aaa4",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 6 separate item icons laid out in a strict grid of 1 row x 6 columns (six equal very tall columns; every object stands upright, head or tip UP and grip DOWN, long and filling the full height of its column); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\n\nThe 6 objects, row by row, left to right:\nRow 1: (1) a massive black EXECUTIONER'S AXE with a broad crescent blade engraved with tally marks, a black hood tied to the haft, head up (about twice as tall as wide); (2) a WAR SCYTHE whose blade is a huge fanged ghoul jawbone on a long pole, blade at the top (about two and a half times as tall as wide); (3) a huge GREATSWORD with gold coins punched into the blade near the hilt, point UP, hilt at the bottom (about two and a half times as tall as wide); (4) a WARHAMMER whose head is two bronze church bells cast back to back on a long iron haft, head up (about two and a half times as tall as wide); (5) a GREATSWORD of translucent pale blue-white moon-glass full of tiny stars, softly glowing, point UP, hilt at the bottom (about two and a half times as tall as wide); (6) a very long hangman HALBERD with a big cruel hook, an axe blade and a short length of noose rope, head up (about three times as tall as wide).\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  1,
+  6
+ ],
+ "ids": [
+  "final_verdict",
+  "ghoulmaw",
+  "the_tollkeeper",
+  "the_carillon",
+  "pale_moonlight",
+  "the_gibbet_hook"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {
+   "final_verdict": {
+    "stretch": 1.15,
+    "steel_hue": 65
+   },
+   "ghoulmaw": {
+    "stretch": 1.2
+   },
+   "the_tollkeeper": {
+    "stretch": 1.25,
+    "steel_hue": 65
+   },
+   "the_carillon": {
+    "stretch": 1.2
+   },
+   "pale_moonlight": {
+    "stretch": 1.25
+   },
+   "the_gibbet_hook": {
+    "stretch": 1.25,
+    "steel_hue": 65
+   }
+  },
+  "sizes": {
+   "final_verdict": [
+    48,
+    96
+   ],
+   "ghoulmaw": [
+    48,
+    120
+   ],
+   "the_tollkeeper": [
+    48,
+    120
+   ],
+   "the_carillon": [
+    48,
+    120
+   ],
+   "pale_moonlight": [
+    48,
+    120
+   ],
+   "the_gibbet_hook": [
+    48,
+    144
+   ]
+  }
+ }
+}

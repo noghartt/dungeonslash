@@ -1,0 +1,186 @@
+{
+ "id": "vampire_thrall",
+ "class": "actor",
+ "heightUnits": 0.88,
+ "date": "2026-11-30",
+ "worker": "enemies-cathedral",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still and repair frames; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py; idle and hit rows made in code from the still where the pack says \"synth\".",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)"
+  ],
+  "takes": [
+   "vampire_thrall_a.png (chosen)",
+   "vampire_thrall_b.png"
+  ],
+  "raw": "local/assets-v2/enemies-cathedral/stills/vampire_thrall/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab49034/BCj-hlX1M2SeXtEfl0ixF_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached:\n- style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in another dungeon of the same game). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood). Do not copy its composition, background, characters or lighting darkness.\n- slice-sprite.png is one of our own finished enemy sprites of the same game on green (a skeleton soldier). Match its pixel-art rendering, pixel size, outline, level of detail, value range and the framing on the green square (centred, feet near the bottom, generous margins). Do not copy its character.\n\nThis enemy belongs to the CRIMSON CATHEDRAL, a desecrated gothic cathedral: crimson velvet and cloth, old gold and brass, tallow wax and candle drips, incense smoke, stained glass; sacred and profane, grim and macabre, not gory.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as vampire_thrall_a.png and vampire_thrall_b.png.\n\nASSET: a full-body VAMPIRE THRALL enemy, one of the Red Bride's cast-off husbands, a starved vampire still in his wedding clothes. A black tailcoat gone to rags (torn tails, frayed sleeves), a ruffled white shirt stained dark red from the collar down, a loosened black cravat, black trousers, cracked black shoes; bloodless pale lavender-grey skin, a gaunt face with sunken cheeks, wild black hair, a lengthened jaw with a mouth of thin needle teeth, two small GLOWING red eyes (the only bright light on it); long thin arms, the fingers grown into long pale TALONS. Hunched forward and twitchy, knees bent, shoulders raised, both clawed hands held open at hip height, ready to lunge. Chunky readable silhouette: the hunched shoulders, the coat tails, the talons clearly separated from the body.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 60-64% of the image height, its feet about 7% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, planted stance, the weapon or hands clearly separated from the body.\n\nPIXEL SCALE: drawn on a coarse grid of art pixels (each art pixel about 3 screen pixels square, the figure about 200-210 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft warm candle-gold key light from the upper front-left and a thin cold violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours (the crimson is a deep, dusty, old-blood crimson, the gold is tarnished old gold); grime, wax, soot, rust and dark red stains; no cheerful saturated colours, no clean shapes. Grim not gore: no fresh blood, no open wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0
+ },
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d41-817a-7c40-a6c0-db38b1304d76",
+   "date": "2026-11-30T13:19:57",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49034/BCj-hlX1M2SeXtEfl0ixF_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The vampire thrall attacks the viewer, who stands right in front of it. Anticipation: it crouches lower and draws both clawed hands back up beside its head, mouth gaping to show needle teeth, and holds for a moment. Strike: very fast, it lunges its upper body at the camera and rakes both talons down toward the viewer in front of its face. Recovery: it slowly pulls back into its hunched starting pose. It keeps facing the viewer and does not turn sideways. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49042/jiP8tzIbrOEcO378Yt0ex_CILD9wZ8.mp4",
+   "seed": 1445036427,
+   "raw": "local/assets-v2/enemies-cathedral/vampire_thrall/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d41-85ae-7f40-85fd-a2f4f639ada5",
+   "date": "2026-11-30T13:19:58",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab49034/BCj-hlX1M2SeXtEfl0ixF_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The vampire thrall dies: first it jerks back sharply as if struck by a heavy blow (head and shoulders snapping back, talons flinching up); then it shudders, drops to its knees and collapses sideways onto the floor, its tailcoat spreading, and lies still; its glowing red eyes fade out. It ends lying still on the floor. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab49047/G4CJq8iuAWaIGpQqZfMzk_6NiDOku5.mp4",
+   "seed": 1430002536,
+   "raw": "local/assets-v2/enemies-cathedral/vampire_thrall/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [
+  {
+   "file": "repair/strike_a.png",
+   "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+   "inputs": [
+    "clips/attack/frames/f001.png (start.png)",
+    "clips/attack/frames/f040.png (windup.png)",
+    "clips/attack/frames/f065.png (closeup.png)"
+   ],
+   "why": "Wan pushed the camera in for the rake (the thrall came 2.5x nearer, legs cut, red slash marks over it); this strike frame at the start size replaces raw frames 44-76",
+   "takes": [
+    "repair/strike_a.png",
+    "repair/strike_b.png"
+   ],
+   "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image). Make TWO takes and save them in THIS working directory as `strike_a.png` and `strike_b.png` (960x960, the same size as the inputs). Do not edit or create any other files.\n\nAttached (our own frames of one pixel-art sprite animation: a hunched vampire thrall in a ragged black tailcoat attacking the viewer in a first-person game; the viewer is the camera):\n- start.png: frame 0, the idle pose: this sets the SIZE and POSITION of the figure (head size, feet on the floor).\n- windup.png: the anticipation: both clawed hands raised high beside its head.\n- closeup.png: the video model's strike frame: right idea (both talons raking down at the viewer, mouth gaping, needle teeth, glowing red eyes), but the figure came much too close to the camera and its legs are cut off by the frame (unusable).\n\nDraw the STRIKE frame of a fast double claw rake AT THE VIEWER, at the size and position of start.png: the thrall leans its upper body forward over bent knees, both long arms swing down and forward in front of its face and chest toward the camera, the long pale talons spread, crisp, foreshortened and drawn a little larger because they are nearer to the camera; mouth gaping with needle teeth, the glowing red eyes on the viewer; its feet planted on the same spot as in start.png and the whole figure (head to feet) inside the image with a green margin on every side. Same character, the same design, colours and crisp pixel-art style as start.png. Crisp and solid: NO motion blur, NO smear, NO speed lines, NO red slash marks, NO trails, no blood. Perfectly flat pure #00FF00 green background, no shadow, no floor, no effects.\n",
+   "usd": 0,
+   "date": "2026-11-30"
+  }
+ ],
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies-cathedral/vampire_thrall",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 950,
+  "anchorX": 517,
+  "headY": 321,
+  "headBox": [
+   430,
+   318,
+   610,
+   470
+  ],
+  "palette": {
+   "size": 32
+  },
+  "glow": {
+   "box": [
+    498,
+    396,
+    554,
+    422
+   ],
+   "minL": 0.42,
+   "minC": 0.1,
+   "blobL": 0.42,
+   "blobC": 0.12,
+   "colors": [
+    "d4182e",
+    "ff3a44"
+   ],
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0.0,
+     "y": 0.74,
+     "color": "#ff3a44",
+     "radius": 0.25,
+     "flicker": 0.1
+    }
+   ]
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 3,
+    "pivot": 0.5,
+    "sway": 1,
+    "ramp": 0.15
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     9,
+     15,
+     21,
+     30,
+     39,
+     "repair/strike_a.png",
+     78,
+     81,
+     84,
+     87
+    ],
+    "fps": 10,
+    "impactFrame": 6,
+    "align": "hold",
+    "glowBox": [
+     380,
+     300,
+     680,
+     520
+    ]
+   },
+   "hit": {
+    "synth": "flinch",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.045,
+    "squash": 0.025,
+    "flash": "f5efda"
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "ground": 0,
+    "pick": [
+     0,
+     6,
+     30,
+     36,
+     45,
+     51,
+     54,
+     57,
+     63,
+     70,
+     87
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowBox": null
+   }
+  }
+ }
+}

@@ -1,0 +1,301 @@
+{
+ "id": "tidebound_abbess",
+ "class": "actor",
+ "date": "2026-11-30",
+ "worker": "enemies-abbey",
+ "heightUnits": 1.56,
+ "ai_content": "Codex gpt-image-2 sprite and Wan 3.0 video; independently keyed and pixelized per rank.",
+ "still": {
+  "prompt": "$imagegen\nUse built-in image generation. Save ONE finished full body battle sprite as still.png in current directory. References: anchor and ghoul for pixel quality only. Third and fourth references show our own Abbess study: use its monumental silhouette, bronze bell yoke and single RED votive lamp in front of her chest, pearl white eyes.\nDesign:  tidebound_abbess \u2014 boss (size 2) of the Drowned Abbey, first-person front view at distance 2.0. A colossal\n drowned abbess: a black habit and long veil streaming with water, a rotted sea-green wimple framing a serene\n corpse face whose empty eyes weep ghost-teal light (emissive), a circlet hung with small drowned bells. Her\n habit is torn open over the sternum: ribs part around the Pearl of the Tide (her `core`, emissive). Below the\n waist the skirt splits into a mass of tentacles (her silhouette: a bell of black cloth unravelling into\n curling arms with pale sucker rows) that coil on the flooded floor. She swings a rusted ship's anchor on a\n chain as a flail (wound up behind the veil, brought down at the camera) and casts with her other hand raised\n while the bells ring. Bleeds brine.\n\n Body plan (boss, no sim def yet): head, torso, armL, armR, tentacle, core. 1 u = 1/100 world unit; 1.56 tall.\nIDLE, centered frontal battle stance, entire single creature alone on a flat bright green key (#00ff00). Square canvas; feet 10% from bottom; figure fills ~65% height, leave side margins. No effects or water on ground. Strong chunky value masses, readable albedo for engine lighting, drowned blue-grey and cold teal reflections, chunky true game pixels. \n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\n## SPRITE TAIL (single figures, props, view models, FX)\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\n",
+  "tool": "Codex CLI $imagegen / gpt-image-2",
+  "usd": 0,
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/stills/ghoul/ghoul_a.png",
+   "local/design-ref/v3/fal-frames/clean/05-boss-tidebound-abbess.png",
+   "local/design-ref/v3/fal-frames/anim/kling-05-boss-loop-pixel/frame010.png"
+  ]
+ },
+ "clips": {
+  "idle": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    0.65,
+    1,
+    0.65,
+    0,
+    -0.65,
+    -1,
+    -0.65
+   ],
+   "shiftX": "q*2*w",
+   "shiftY": "q*3.4*w",
+   "scaleX": "1+q*w*.008",
+   "flash": "none",
+   "usd": 0
+  },
+  "hit": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    1,
+    0.68,
+    0.22,
+    0
+   ],
+   "shiftX": "q*15*w*w",
+   "shiftY": "-q*15*w",
+   "scaleX": "1+q*w*.048",
+   "flash": "frame 1: RGB*.91+[28,26,32]",
+   "usd": 0
+  },
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3e-1243-7d30-9522-81066dffd2a9",
+   "seed": 464263552,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ffc/WtdIlbaelXWHbukE8rhdD_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab49029/fIZ_y3YNt7OKaz0quqNsb_wYl6hCTA.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. Her tentacles planted, she pulls her rusted anchor flail back then whips it in a heavy arc toward the camera; the bronze bell yoke rings and the red lamp swings. One strike with slow windup and readable anticipation, rapid strike, then recovery to start.",
+   "extract_fps": 8,
+   "usd": 0.15
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3e-164d-7393-aac1-b2d3750fb2df",
+   "seed": 1771847704,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ffc/WtdIlbaelXWHbukE8rhdD_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab49029/RbGZ6pwzV5pQjJjtaaVqE_QihYtGRo.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. Its strength leaves it. It crumples down, tipping on its side, then lies FLAT and motionless on the ground at the original foot line, the whole fallen creature in view, body extended horizontally. No disintegration or vanishing.",
+   "extract_fps": 8,
+   "usd": 0.15
+  },
+  "cast": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3e-1de4-7e42-98bc-f93ac905f09e",
+   "seed": 1268912563,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ffc/WtdIlbaelXWHbukE8rhdD_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab49029/UNviDI26JtNNtcAm3uIJo_VT25uJb6.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. The celebrant slowly raises its empty hand high, fingers unfurling as the holy relic shines; then it thrusts palm out towards the viewer, lowering its hand back to rest.",
+   "extract_fps": 8,
+   "usd": 0.15
+  }
+ },
+ "usd_total": 0.45,
+ "pack": {
+  "root": "local/assets-v2/enemies-abbey/tidebound_abbess",
+  "canvas": 640,
+  "still": "still.png",
+  "footY": 576,
+  "anchorX": 320,
+  "headY": 159,
+  "palette": {
+   "size": 40,
+   "keep": [
+    "ff3a44",
+    "e2543c",
+    "eef0f0",
+    "ffb35c"
+   ]
+  },
+  "clips": {
+   "idle": {
+    "align": "none",
+    "frames": "idle/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "fps": 6,
+    "loop": true
+   },
+   "hit": {
+    "align": "none",
+    "frames": "hit/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "fps": 14
+   },
+   "attack": {
+    "align": "hold",
+    "frames": "attack/frames",
+    "pick": [
+     0,
+     2,
+     4,
+     6,
+     8,
+     10,
+     "repair/strike.png",
+     14,
+     15,
+     16,
+     18,
+     21
+    ],
+    "fps": 10,
+    "impactFrame": 6
+   },
+   "dying": {
+    "align": "none",
+    "frames": "dying/frames",
+    "pick": [
+     0,
+     5,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     16,
+     19
+    ],
+    "fps": 10,
+    "glowUntil": 4,
+    "fix": {
+     "0": [
+      1,
+      0,
+      0
+     ],
+     "1": [
+      1,
+      0,
+      0
+     ],
+     "2": [
+      1,
+      0,
+      0
+     ],
+     "3": [
+      1,
+      0,
+      -1
+     ],
+     "4": [
+      1,
+      0,
+      1
+     ],
+     "5": [
+      1,
+      0,
+      15
+     ],
+     "6": [
+      1,
+      0,
+      33
+     ],
+     "7": [
+      1,
+      0,
+      59
+     ],
+     "8": [
+      1,
+      0,
+      67
+     ],
+     "9": [
+      1,
+      0,
+      66
+     ]
+    }
+   },
+   "cast": {
+    "align": "hold",
+    "frames": "cast/frames",
+    "pick": [
+     0,
+     3,
+     5,
+     6,
+     8,
+     10,
+     12,
+     14,
+     16,
+     19
+    ],
+    "fps": 10,
+    "impactFrame": 6
+   }
+  },
+  "minBlob": 90,
+  "grade": {
+   "sat": 0.9,
+   "db": -0.009,
+   "dL": 0.018
+  },
+  "glow": {
+   "box": [
+    250,
+    159,
+    390,
+    400
+   ],
+   "gates": [
+    {
+     "minL": 0.49,
+     "minA": 0.135
+    },
+    {
+     "minL": 0.77,
+     "maxC": 0.1
+    }
+   ],
+   "preserveColor": true,
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0,
+     "y": 0.78,
+     "color": "#ff3a44",
+     "radius": 0.41,
+     "flicker": 0.12
+    }
+   ]
+  },
+  "dist": {
+   "1": 2
+  }
+ },
+ "repairs": [
+  {
+   "file": "repair/strike.png",
+   "tool": "Codex $imagegen / gpt-image-2",
+   "refs": [
+    "repair/idle.png",
+    "repair/windup.png",
+    "repair/mid.png"
+   ],
+   "prompt": "$imagegen\nUse built-in image generation and make ONE repaired frame, save to strike.png in this directory. Our own 3 references: idle.png gives costume and weapon design, windup.png is the anticipation, mid.png is a failed video frame whose weapon NOT silhouette should be corrected. Draw exactly this figure, same character scale, baseline and framing as idle.png, but the impact key pose of the attack. Draw the DOWNSTROKE of her anchor-flail: her arm directs the chain and a real iron ship anchor diagonally down and forward at the viewer from above her left shoulder across her chest, anchor flukes silhouetted sharply on either side of the shank. No trails or moon-shaped slash. Her red votive is visible on the breast, both eyes burn white. The bronze yoke of bells is on her shoulders. Crisp square pixel art close to the reference, front view locked in place, full body inside square canvas on pure flat #00ff00 background, no vignette, floor or particles. Feet on the exact same pixels as in idle. Do not make a lineup or put all three poses in one image.",
+   "why": "Replace smeared or indistinct impact silhouette; retain the Wan anticipation and recovery.",
+   "usd": 0
+  }
+ ]
+}

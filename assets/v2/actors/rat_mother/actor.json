@@ -1,0 +1,65 @@
+{
+ "id": "rat_mother",
+ "heightUnits": 1.05,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "cellW": 352,
+   "cellH": 305,
+   "anchorX": 176,
+   "anchorY": 298,
+   "dist": 2.0
+  },
+  "2": {
+   "file": "r2.png",
+   "cellW": 282,
+   "cellH": 245,
+   "anchorX": 141,
+   "anchorY": 239
+  },
+  "3": {
+   "file": "r3.png",
+   "cellW": 202,
+   "cellH": 175,
+   "anchorX": 101,
+   "anchorY": 171
+  },
+  "4": {
+   "file": "r4.png",
+   "cellW": 158,
+   "cellH": 137,
+   "anchorX": 79,
+   "anchorY": 133
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 13,
+   "fps": 10,
+   "impactFrame": 7
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 12,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 10,
+   "fps": 8,
+   "impactFrame": 4
+  }
+ }
+}

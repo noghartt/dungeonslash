@@ -1,0 +1,215 @@
+{
+ "id": "eel_horror",
+ "class": "actor",
+ "date": "2026-11-30",
+ "worker": "enemies-abbey",
+ "heightUnits": 0.96,
+ "ai_content": "Codex gpt-image-2 sprite and Wan 3.0 video; independently keyed and pixelized per rank.",
+ "still": {
+  "prompt": "$imagegen\nUse built-in image generation. Save ONE finished full body battle sprite as still.png in current directory. References: anchor and ghoul for pixel quality only. \nDesign:  eel_horror \u2014 first-person front view: a giant lamprey-eel rising out of a hole of black flood water in the\n floor, its thick slimy body standing in a swaying S up to a head that faces the camera with a round sucking\n maw ringed by hooked teeth (its silhouette: the toothed disk). Small milky eyes sit on the sides, feelers hang\n around the maw, a ragged fin fringe runs down the back, gill pores line the neck; the hide is olive-black with\n sick spots, the belly a paler band. It rears back (held telegraph), then lunges at the camera \u2014 the maw grows\n to fill the frame. Its tail loop breaks the water beside it.\n\n Body plan (no sim def yet, post-MVP): head, torso (the column), tail, maw, tentacle (the feelers).\n Gore: decapitated \u2192 the column ends in a ragged ring round the spine; maw torn; eyes; torso gashed open with\n guts; tail severed; feelers cut; slashes by hp; burns. Living: bleeds fresh. 1 u = 1/100 world unit.\nIDLE, centered frontal battle stance, entire single creature alone on a flat bright green key (#00ff00). Square canvas; feet 10% from bottom; figure fills ~65% height, leave side margins. No effects or water on ground. Strong chunky value masses, readable albedo for engine lighting, drowned blue-grey and cold teal reflections, chunky true game pixels. \n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\n## SPRITE TAIL (single figures, props, view models, FX)\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\n",
+  "tool": "Codex CLI $imagegen / gpt-image-2",
+  "usd": 0,
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/stills/ghoul/ghoul_a.png"
+  ]
+ },
+ "clips": {
+  "idle": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    0.65,
+    1,
+    0.65,
+    0,
+    -0.65,
+    -1,
+    -0.65
+   ],
+   "shiftX": "q*7*w",
+   "shiftY": "q*3.4*w",
+   "scaleX": "1+q*w*.008",
+   "flash": "none",
+   "usd": 0
+  },
+  "hit": {
+   "method": "Inverse nearest-neighbor raster warp of still on 640px canvas, weight w=clamp((footY-y)/(footY-headY),0,1). x shift, y shift and horizontal scale about anchorX driven by q.",
+   "q": [
+    0,
+    1,
+    0.68,
+    0.22,
+    0
+   ],
+   "shiftX": "q*15*w*w",
+   "shiftY": "-q*15*w",
+   "scaleX": "1+q*w*.048",
+   "flash": "frame 1: RGB*.91+[28,26,32]",
+   "usd": 0
+  },
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3e-26d6-7d81-9b14-2e1f529843b9",
+   "seed": 874484089,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ff9/ZTHpapMJWlKaHacB91Gng_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab49029/1okYH0QBBgO4WM-_gcNcK_armIVMTf.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. It draws its head back, coiling its long neck, then springs jaws open straight toward the viewer for a lunging bite. One strike with slow windup and readable anticipation, rapid strike, then recovery to start.",
+   "extract_fps": 8,
+   "usd": 0.15
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d3f-8dd4-7982-b4e2-00bd8b9d5086",
+   "seed": 176088571,
+   "start_image": "https://v3b.fal.media/files/b/0ab48ff9/ZTHpapMJWlKaHacB91Gng_still.png",
+   "video": "https://v3b.fal.media/files/b/0ab49033/Zj54NOEIAoP7RGON2PzmW_mxPr3U6n.mp4",
+   "resolution": "720p",
+   "audio": false,
+   "duration_s": 3,
+   "prompt": "Locked static camera, absolutely flat green chromakey background throughout. Pixel art, crisp and no motion blur, no new objects or particles, no splashes, no floor. Entire creature stays completely in frame. Feet fixed, no camera motion. Its strength leaves it. It crumples down, tipping on its side, then lies FLAT and motionless on the ground at the original foot line, the whole fallen creature in view, body extended horizontally. No disintegration or vanishing.",
+   "extract_fps": 8,
+   "usd": 0.15
+  }
+ },
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies-abbey/eel_horror",
+  "canvas": 640,
+  "still": "still.png",
+  "footY": 574,
+  "anchorX": 320,
+  "headY": 161,
+  "palette": {
+   "size": 40
+  },
+  "clips": {
+   "idle": {
+    "align": "none",
+    "frames": "idle/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7
+    ],
+    "fps": 6,
+    "loop": true
+   },
+   "hit": {
+    "align": "none",
+    "frames": "hit/frames",
+    "pick": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "fps": 14
+   },
+   "attack": {
+    "align": "hold",
+    "frames": "attack/frames",
+    "pick": [
+     0,
+     4,
+     6,
+     8,
+     10,
+     12,
+     14,
+     16,
+     17,
+     18,
+     21
+    ],
+    "fps": 10,
+    "impactFrame": 6
+   },
+   "dying": {
+    "align": "none",
+    "frames": "dying/frames",
+    "pick": [
+     0,
+     4,
+     7,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     19
+    ],
+    "fps": 10,
+    "glowUntil": 4,
+    "fix": {
+     "0": [
+      1,
+      0,
+      0
+     ],
+     "1": [
+      1,
+      0,
+      0
+     ],
+     "2": [
+      1,
+      0,
+      0
+     ],
+     "3": [
+      1,
+      0,
+      0
+     ],
+     "4": [
+      1,
+      0,
+      0
+     ],
+     "5": [
+      1,
+      0,
+      0
+     ],
+     "6": [
+      1,
+      0,
+      0
+     ],
+     "7": [
+      1,
+      0,
+      -1
+     ],
+     "8": [
+      1,
+      0,
+      2
+     ],
+     "9": [
+      1,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "minBlob": 90,
+  "grade": {
+   "sat": 0.75,
+   "db": -0.025,
+   "dL": 0.014
+  }
+ }
+}

@@ -1,4 +1,4 @@
-// The v2 pack's full-screen scenes (ADR 0036, docs/ASSETS_V2.md §2.5): `assets/v2/scenes/<id>/scene.json` — the
+// The v2 pack's full-screen scenes (ADR 0036, docs/ASSETS_V2.md §2.6): `assets/v2/scenes/<id>/scene.json` — the
 // title key art and its loop, the village street and its building masks, the level map's desk and vellum, the
 // loading niche, the shop interiors. Like the rest of the pack they are discovered from files, never named in
 // code that draws something else, and every scene falls back to the procedural art while its images are missing,

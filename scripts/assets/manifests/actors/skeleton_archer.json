@@ -4,7 +4,7 @@
  "heightUnits": 0.9,
  "date": "2026-11-30",
  "worker": "enemies",
- "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still and repair frames; Kling 4.0 and Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py.",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still, repair frames and the aim pose; Kling 4.0 and Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py.",
  "still": {
   "file": "still.png",
   "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
@@ -39,16 +39,23 @@
    "end_image": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png"
   },
   "attack": {
-   "endpoint": "kling/v4/image-to-video",
-   "request_id": "01a22cb9-94e6-7ed3-a83c-b7bb9314546b",
-   "date": "2026-11-30T10:51:29",
-   "usd": 0.628,
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d58-3a06-73a3-aa1d-35e1f57e3860",
+   "date": "2026-11-30T13:44:46",
+   "usd": 0.2,
    "duration_s": 4,
    "resolution": "720p",
-   "start_image": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png",
-   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton archer shoots at the viewer, who stands right in front of it. It nocks the arrow and raises the longbow upright in front of its chest, its left arm stretched toward the camera, and draws the string back to its jaw, the arrow pointing straight at the viewer; it holds the aim for a moment, then looses: the string snaps forward and the arrow flies at the camera and out of the frame. Then it slowly lowers the bow back to its starting pose. It keeps facing the viewer the whole time and does not turn sideways.",
-   "video": "https://v3b.fal.media/files/b/0ab48cde/FYOJJ1_jSERl1GZsTFlMH_output.mp4",
-   "raw": "local/assets-v2/enemies/skeleton_archer/clips/attack/video.mp4"
+   "start_image": "https://v3b.fal.media/files/b/0ab490cc/RpSrOxroFrmoZBrd1Sksq_aim_a.png (the aim pose, Codex edit of the still)",
+   "end_image": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png (the still: the clip ends at rest)",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The hooded skeleton archer stands facing the viewer with the longbow drawn, aiming straight at the camera. He holds the aim for a moment, then looses: the string snaps forward and the arrow flies straight at the camera and out of the frame toward the viewer. Then he slowly lowers the bow to his side and returns to his rest pose, the bow in his left hand and an arrow in his right. He keeps facing the viewer the whole time and never turns sideways. No particles, no splashes, no flashes, no added effects.",
+   "video": "https://v3b.fal.media/files/b/0ab490d6/8EL0wa0q-MoxIhoGJgBlA_zGtPGJsk.mp4",
+   "seed": 1045571051,
+   "raw": "local/assets-v2/enemies/skeleton_archer/clips/attack2/video.mp4",
+   "params": {
+    "audio": false
+   },
+   "worker": "enemies-ossuary",
+   "note": "one clip from the aim pose (start) to the rest pose (end): the row plays its lowering BACKWARDS as the draw (an arrow pulled from the quiver, nocked, the bow raised), then the held aim, the loose and the lowering"
   },
   "hit": {
    "endpoint": "alibaba/wan-3.0/image-to-video",
@@ -82,7 +89,7 @@
   }
  },
  "repairs": [],
- "usd_total": 1.228,
+ "usd_total": 1.428,
  "pack": {
   "root": "local/assets-v2/enemies/skeleton_archer",
   "canvas": 1024,
@@ -119,31 +126,27 @@
     "stable": 0.04
    },
    "attack": {
-    "frames": "clips/attack/frames",
+    "frames": "clips/attack2/frames",
     "pick": [
-     0,
-     12,
-     24,
-     36,
-     50,
+     117,
+     96,
+     87,
+     75,
+     66,
      60,
-     70,
-     76,
-     86,
-     96
+     0,
+     36,
+     45,
+     51,
+     57,
+     66,
+     81,
+     117
     ],
     "fps": 10,
-    "impactFrame": 6,
-    "align": "track",
-    "trackBox": [
-     320,
-     770,
-     640,
-     950
-    ],
-    "shift": 60,
-    "useShift": true,
-    "scaleBlend": 0.5
+    "impactFrame": 8,
+    "align": "hold",
+    "ref": 117
    },
    "hit": {
     "frames": "clips/hit/frames",
@@ -173,6 +176,32 @@
     "fps": 10,
     "align": "hold"
    }
+  }
+ },
+ "rejected": {
+  "attack_kling": {
+   "endpoint": "kling/v4/image-to-video",
+   "request_id": "01a22cb9-94e6-7ed3-a83c-b7bb9314546b",
+   "date": "2026-11-30T10:51:29",
+   "usd": 0.628,
+   "duration_s": 4,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab48c96/zyKmAbjBqG1r-R2NLVA0Q_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The skeleton archer shoots at the viewer, who stands right in front of it. It nocks the arrow and raises the longbow upright in front of its chest, its left arm stretched toward the camera, and draws the string back to its jaw, the arrow pointing straight at the viewer; it holds the aim for a moment, then looses: the string snaps forward and the arrow flies at the camera and out of the frame. Then it slowly lowers the bow back to its starting pose. It keeps facing the viewer the whole time and does not turn sideways.",
+   "video": "https://v3b.fal.media/files/b/0ab48cde/FYOJJ1_jSERl1GZsTFlMH_output.mp4",
+   "raw": "local/assets-v2/enemies/skeleton_archer/clips/attack/video.mp4",
+   "why": "replaced 2026-11-30 by the enemies-ossuary retake: the archer drew the bow side-on and aimed to the viewer's right; the user wanted the shot straight at the camera"
+  }
+ },
+ "poses": {
+  "aim": {
+   "file": "retake/aim_a.png (chosen; aim_b.png the other take)",
+   "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+   "input": "still.png (an edit of the still)",
+   "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to EDIT the attached image. Save the result in THIS working directory as `aim_a.png` and a second take as `aim_b.png` (1024x1024, the same size as the input). Do not edit or create any other files.\n\nAttached: still.png, a finished pixel-art sprite of our first-person game (a hooded skeleton archer on a flat green background, facing the viewer). Make the SAME archer in a new pose: AIMING STRAIGHT AT THE VIEWER (the viewer is the camera, right in front of him). He holds the longbow upright and centred in front of his body, the bow arm stretched straight toward the camera, the string drawn back to his jaw with his other hand, and the nocked arrow points DIRECTLY AT THE CAMERA: it is seen end-on, strongly foreshortened, so only the small arrowhead and a short bit of the shaft show in the middle of the bow, right in front of his hooded skull. The bow is seen from the front (a tall thin vertical curve crossing the body), NOT from the side. Symmetric, frontal, menacing; his hooded skull looks straight at us over the arrow.\n\nEverything else exactly as in still.png: the same design, colours, size and crisp pixel-art style (one pixel size, 1-pixel dark outline), the same framing and the same position in the image, the feet on exactly the same spot and the head at the same height. Perfectly flat pure #00FF00 green background, no shadow, no floor, no effects.\n",
+   "usd": 0,
+   "date": "2026-11-30",
+   "worker": "enemies-ossuary"
   }
  }
 }

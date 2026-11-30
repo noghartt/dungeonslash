@@ -1,0 +1,123 @@
+{
+ "id": "i2s",
+ "class": "icons",
+ "family": "item",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d3d-dd73-7d32-be87-54a792a13a37",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 18 separate item icons laid out in a strict grid of 2 rows x 9 columns (equal tall cells, every object upright and about twice as tall as wide); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\nEvery object is the same kind of thing: a rolled old parchment spell SCROLL standing upright on wooden rollers (a roller at the top and at the bottom), partly unrolled so the middle shows one large simple painted symbol, tied with a coloured ribbon and closed with a round wax seal. They differ ONLY by the ribbon and seal colour and by the painted symbol, which must be big, simple and bold:\n\nThe 18 objects, row by row, left to right:\nRow 1: (1) ORANGE ribbon and orange wax seal; painted on it: three small fireballs; (2) ORANGE ribbon and orange wax seal; painted on it: one tall bonfire; (3) ICE-BLUE ribbon and pale blue wax seal; painted on it: a sharp ice shard; (4) ICE-BLUE ribbon and pale blue wax seal; painted on it: a snowflake over a small skull; (5) PALE STEEL-BLUE ribbon and seal; painted on it: a lightning bolt; (6) GOLD ribbon and gold wax seal; painted on it: a radiant sun with rays; (7) GOLD ribbon and gold wax seal; painted on it: a heart with a stitched cross; (8) GOLD ribbon and gold wax seal; painted on it: a cross inside a circle; (9) CRIMSON ribbon and red wax seal; painted on it: a red spear.\nRow 2: (10) CRIMSON ribbon and red wax seal; painted on it: three red drops; (11) CRIMSON ribbon and red wax seal; painted on it: a red hand print; (12) VIOLET ribbon and violet wax seal; painted on it: a violet spiral; (13) VIOLET ribbon and violet wax seal; painted on it: a violet eye; (14) BONE-WHITE ribbon and a dark seal; painted on it: a bursting ribcage; (15) BONE-WHITE ribbon and a dark seal; painted on it: a small skull; (16) GOLD ribbon and gold wax seal; painted on it: a shield with a halo; (17) TEAL ribbon and teal wax seal; painted on it: an open teal eye with rays; (18) VIOLET ribbon and violet wax seal; painted on it: a black footprint.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  2,
+  9
+ ],
+ "ids": [
+  "scroll_ember_volley",
+  "scroll_pyre",
+  "scroll_rime_shard",
+  "scroll_grave_chill",
+  "scroll_storm_litany",
+  "scroll_lux_benedicta",
+  "scroll_rite_of_mending",
+  "scroll_consecrate",
+  "scroll_sanguine_lance",
+  "scroll_hemoplague",
+  "scroll_blood_pact",
+  "scroll_whispers_of_the_void",
+  "scroll_eldritch_gaze",
+  "scroll_corpse_explosion",
+  "scroll_bone_thrall",
+  "scroll_sanctuary",
+  "scroll_sight_beyond",
+  "scroll_umbral_step"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2,
+   "tan": 0.8
+  },
+  "per": {},
+  "sizes": {
+   "scroll_ember_volley": [
+    24,
+    48
+   ],
+   "scroll_pyre": [
+    24,
+    48
+   ],
+   "scroll_rime_shard": [
+    24,
+    48
+   ],
+   "scroll_grave_chill": [
+    24,
+    48
+   ],
+   "scroll_storm_litany": [
+    24,
+    48
+   ],
+   "scroll_lux_benedicta": [
+    24,
+    48
+   ],
+   "scroll_rite_of_mending": [
+    24,
+    48
+   ],
+   "scroll_consecrate": [
+    24,
+    48
+   ],
+   "scroll_sanguine_lance": [
+    24,
+    48
+   ],
+   "scroll_hemoplague": [
+    24,
+    48
+   ],
+   "scroll_blood_pact": [
+    24,
+    48
+   ],
+   "scroll_whispers_of_the_void": [
+    24,
+    48
+   ],
+   "scroll_eldritch_gaze": [
+    24,
+    48
+   ],
+   "scroll_corpse_explosion": [
+    24,
+    48
+   ],
+   "scroll_bone_thrall": [
+    24,
+    48
+   ],
+   "scroll_sanctuary": [
+    24,
+    48
+   ],
+   "scroll_sight_beyond": [
+    24,
+    48
+   ],
+   "scroll_umbral_step": [
+    24,
+    48
+   ]
+  }
+ }
+}

@@ -1,0 +1,189 @@
+{
+ "id": "beast_hound",
+ "class": "actor",
+ "heightUnits": 0.58,
+ "date": "2026-11-30",
+ "worker": "enemies-cathedral",
+ "ai_content": "Generated with AI (OpenAI gpt-image-2 via Codex for the still; Wan 3.0 image-to-video on fal.ai for the motion), cleaned to 1x pixel art on palette-v2 by scripts/assets/pack_actor.py; idle and hit rows made in code from the still where the pack says \"synth\".",
+ "still": {
+  "file": "still.png",
+  "tool": "Codex CLI 0.166.0 ($imagegen, gpt-image-2), free on the ChatGPT plan",
+  "refs": [
+   "docs/assets-v2/style-anchor-ossuary.jpg",
+   "local/assets-v2/enemies/skeleton_soldier/still.png (slice sprite)"
+  ],
+  "takes": [
+   "beast_hound_a.png (chosen)",
+   "beast_hound_b.png"
+  ],
+  "raw": "local/assets-v2/enemies-cathedral/stills/beast_hound/",
+  "cdn_url": "https://v3b.fal.media/files/b/0ab4903d/PefEB8q0e0NW1YaC66ISa_still.png",
+  "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) for every image. Save each final PNG in THIS working directory with the exact filename given. Do not edit or create any other files.\n\nAttached:\n- style-anchor-ossuary.jpg is our own game's style anchor (a first-person battle frame in another dungeon of the same game). Use it for STYLE ONLY (pixel scale and cluster style, restrained grim palette, mood). Do not copy its composition, background, characters or lighting darkness.\n- slice-sprite.png is one of our own finished enemy sprites of the same game on green (a skeleton soldier). Match its pixel-art rendering, pixel size, outline, level of detail, value range and the framing on the green square (centred, feet near the bottom, generous margins). Do not copy its character.\n\nThis enemy belongs to the CRIMSON CATHEDRAL, a desecrated gothic cathedral: crimson velvet and cloth, old gold and brass, tallow wax and candle drips, incense smoke, stained glass; sacred and profane, grim and macabre, not gory.\n\nMake TWO different takes of the same asset (vary the design details and pose slightly, same framing and style): save them as beast_hound_a.png and beast_hound_b.png.\n\nASSET: a full-body BEAST HOUND enemy, a starved war hound bred in the cathedral's crypt kennels, seen HEAD-ON as it faces the viewer (a quadruped seen from the front: the head and chest in front, the forelegs planted wide apart, the shoulders and the hackled back rising behind the head, the hind legs and a thin tail just visible behind). A lean, mangy, wolfish hound with short, patchy, matted dark grey-brown fur, raised hackles along the back, bald patches of grey hide and ribs showing through split skin on the flanks; a long wolf head held LOW and forward, lips drawn back in a snarl over yellowed fangs, small GLOWING ember-red eyes (the only bright light on it); torn ears; a heavy spiked iron collar with a snapped length of rusted chain hanging from it; big dirty paws with black claws. It stands about as high as a man's waist, so it fills only about 45% of the image height (feet at the same place near the bottom) and is wider than tall. Chunky readable silhouette: head, collar and the two forelegs clearly separated.\n\nFRAMING (important, the image is the first frame of an animation): square 1024x1024. The figure is centred horizontally and fills only about 44-48% of the image height, its feet about 7% above the bottom edge; leave a generous empty green margin above the head (room for a raised weapon) and on both sides (room for a fall to the floor). Straight front view facing the viewer, camera at chest height, no perspective tilt, planted stance, the weapon or hands clearly separated from the body.\n\nPIXEL SCALE: drawn on a coarse grid of art pixels (each art pixel about 3 screen pixels square, the figure about 140-150 art pixels tall), upscaled nearest-neighbour: crisp square pixels of ONE size, hand-placed clusters, a 1-pixel dark outline around the silhouette, no anti-aliasing, no blur, no gradients.\n\nVALUES (important): this is an in-world sprite the game engine lights itself, so draw it ALBEDO-LIKE: evenly readable form light in mid values (not sunk in darkness, no deep black shadows over the body), a soft warm candle-gold key light from the upper front-left and a thin cold violet rim light on the right edge. GRIM, not storybook: muted, desaturated, dirty colours (the crimson is a deep, dusty, old-blood crimson, the gold is tarnished old gold); grime, wax, soot, rust and dark red stains; no cheerful saturated colours, no clean shapes. Grim not gore: no fresh blood, no open wounds, no guts.\n\nDark gothic horror dark-fantasy PIXEL ART for a first-person dungeon crawler, grim and macabre, in the spirit of\nclassic gothic horror games but original. Drawn on a coarse pixel grid (about 320x180 for a full frame) and upscaled with\nnearest-neighbour: crisp square pixels of one size everywhere, hand-placed clusters, no anti-aliasing, no soft\ngradients, no blur, no painterly strokes, no photographic texture. Very dark value plan: most of the image sits in\ndeep indigo, slate and oxblood shadow (never flat pure black); light is rare and precious and is the subject \u2014\ncandle and torch flames, lantern glass, glowing eyes, embers and cold moonlight shafts cut small, strong, coloured\nlight pools and hard rim light out of the darkness; warm gold-orange near light against cold blue-violet far light.\nRestrained palette: indigo and slate stone, bone and tallow, rust and old iron, deep crimson cloth and dark red\nstains, sickly green only for rot. Grim and macabre: old bones, rot, grime, dark red stains. Chunky readable silhouettes, dense detail on the subject, calm ground. No text, no UI, no\nwatermark, no border, no signature.\n\nSingle subject only, centred, whole subject in frame with margin, on a perfectly flat pure chroma green background\n(#00FF00) with no shadow, no floor, no gradient, no vignette and no green anywhere on the subject; locked orthographic\ncamera, no perspective tilt. Light the subject from its own light source and a cold rim from behind.\n\nNOTE: the VALUES section above overrides the \"very dark value plan\" of the shared style paragraph (that one is written for full scenes; this is a sprite the engine lights).\n",
+  "usd": 0
+ },
+ "clips": {
+  "attack": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d46-4cf1-74a0-adc6-08848a4e1bfb",
+   "date": "2026-11-30T13:25:11",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab4903d/PefEB8q0e0NW1YaC66ISa_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The hound attacks the viewer, who stands right in front of it. Anticipation: it crouches lower, head down, hackles up, snarling, and holds for a moment. Strike: very fast, it thrusts its head and shoulders forward with its jaws wide open, snapping its fangs at the viewer; its paws stay planted on the spot. Recovery: it slowly backs into its starting stance. It keeps facing the viewer and does not turn sideways. No blood, no particles, no splashes, no flashes, no slash trails, no speed lines, no added effects. It stays at the same distance from the camera and does not come closer.",
+   "video": "https://v3b.fal.media/files/b/0ab4905f/04SzA8Tl4oPMjFHDb-pBu_M8htIm0t.mp4",
+   "seed": 992884536,
+   "raw": "local/assets-v2/enemies-cathedral/beast_hound/clips/attack/video.mp4",
+   "params": {
+    "audio": false
+   }
+  },
+  "dying": {
+   "endpoint": "alibaba/wan-3.0/image-to-video",
+   "request_id": "01a22d46-50a9-7ef1-b061-8af78d64652a",
+   "date": "2026-11-30T13:25:12",
+   "usd": 0.15,
+   "duration_s": 3,
+   "resolution": "720p",
+   "start_image": "https://v3b.fal.media/files/b/0ab4903d/PefEB8q0e0NW1YaC66ISa_still.png",
+   "prompt": "Locked static camera, no zoom, no pan, no cut. The figure stays the same size and stays in place; feet stay planted on the same spot. Flat green background stays perfectly flat green. Crisp pixel-art look preserved, no motion blur. The hound dies: first it stiffens and shudders, recoiling (head snapping back with a yelp); then its legs give way, it collapses onto its side on the floor, the legs twitching once, and lies still; its glowing eyes fade out. It ends lying still on the floor. No blood, no particles, no splashes, no flashes, no slash trails, no speed lines, no added effects. It stays at the same distance from the camera and does not come closer.",
+   "video": "https://v3b.fal.media/files/b/0ab4905f/_-yafptPQQ346O3wciNiR_soWyqIRG.mp4",
+   "seed": 1771965383,
+   "raw": "local/assets-v2/enemies-cathedral/beast_hound/clips/dying/video.mp4",
+   "params": {
+    "audio": false
+   }
+  }
+ },
+ "repairs": [],
+ "usd_total": 0.3,
+ "pack": {
+  "root": "local/assets-v2/enemies-cathedral/beast_hound",
+  "canvas": 1024,
+  "still": "still.png",
+  "footY": 951,
+  "anchorX": 510,
+  "headY": 484,
+  "headBox": [
+   420,
+   560,
+   610,
+   770
+  ],
+  "palette": {
+   "size": 32
+  },
+  "glow": {
+   "box": [
+    455,
+    625,
+    570,
+    670
+   ],
+   "minL": 0.5,
+   "minC": 0.1,
+   "blobL": 0.5,
+   "blobC": 0.12,
+   "colors": [
+    "e8462a",
+    "ff7a36"
+   ],
+   "lights": [
+    {
+     "frame": "all",
+     "x": 0.0,
+     "y": 0.44,
+     "color": "#ff7a36",
+     "radius": 0.25,
+     "flicker": 0.1
+    }
+   ]
+  },
+  "clips": {
+   "idle": {
+    "synth": "breath",
+    "frames": 8,
+    "fps": 6,
+    "loop": true,
+    "amp": 3,
+    "pivot": 0.35,
+    "sway": 0,
+    "ramp": 0.25
+   },
+   "attack": {
+    "frames": "clips/attack/frames",
+    "pick": [
+     0,
+     15,
+     24,
+     28,
+     30,
+     32,
+     34,
+     36,
+     38,
+     62,
+     64,
+     66,
+     69,
+     75,
+     87
+    ],
+    "fps": 12,
+    "impactFrame": 8,
+    "align": "hold",
+    "fix": {
+     "5": 0.93,
+     "6": 0.75,
+     "7": 0.7,
+     "8": 0.7,
+     "9": 0.72,
+     "10": 0.75,
+     "11": 0.82,
+     "12": 0.92
+    },
+    "glowBox": [
+     300,
+     350,
+     720,
+     760
+    ]
+   },
+   "hit": {
+    "synth": "flinch",
+    "frames": 4,
+    "fps": 10,
+    "lean": 0.05,
+    "squash": 0.04,
+    "flash": "f5efda"
+   },
+   "dying": {
+    "frames": "clips/dying/frames",
+    "ground": 0,
+    "pick": [
+     0,
+     9,
+     18,
+     24,
+     27,
+     30,
+     33,
+     36,
+     42,
+     48,
+     54,
+     72
+    ],
+    "fps": 10,
+    "align": "hold",
+    "glowBox": [
+     300,
+     450,
+     760,
+     900
+    ],
+    "glowUntil": 4
+   }
+  }
+ }
+}

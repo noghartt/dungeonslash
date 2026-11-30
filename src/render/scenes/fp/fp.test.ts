@@ -654,13 +654,14 @@ describe('game previews (the catalog\'s `game` group)', () => {
 });
 
 describe('warm-up', () => {
-  it('covers the roster, the elites, the level\'s boss and the mimic', () => {
+  it('covers the roster, the elites, the level\'s boss, the mimic and the hero\'s thrall', () => {
     for (const dungeon of DUNGEONS) {
       const def = getDungeon(dungeon);
       const ids = creaturesOf(dungeon, 1);
       for (const id of [...def.enemies, ...def.elites]) expect(ids).toContain(id);
       if (def.bosses.length) expect(ids).toContain(def.bosses[0]);
       expect(ids).toContain('mimic');
+      expect(ids).toContain('summoned_bone_thrall');
       expect(new Set(ids).size).toBe(ids.length);
     }
     expect(creaturesOf('ossuary', 2)).toContain(getDungeon('ossuary').bosses[1]);

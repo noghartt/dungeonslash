@@ -1,0 +1,1222 @@
+{
+ "note": "assets v2 UI skin (scripts/assets/pack_skin.py); frames keep the slices of the procedural frames, images their sizes",
+ "sheets": {
+  "skin": "skin.png"
+ },
+ "frames": {
+  "panel-iron": {
+   "at": [
+    "skin",
+    92,
+    70,
+    44,
+    44
+   ],
+   "slice": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "panel": {
+   "at": [
+    "skin",
+    92,
+    70,
+    44,
+    44
+   ],
+   "slice": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "panel-stone": {
+   "at": [
+    "skin",
+    136,
+    70,
+    42,
+    42
+   ],
+   "slice": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "panel-bone": {
+   "at": [
+    "skin",
+    46,
+    70,
+    46,
+    46
+   ],
+   "slice": [
+    9,
+    9,
+    9,
+    9
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "panel-parchment": {
+   "at": [
+    "skin",
+    140,
+    0,
+    48,
+    48
+   ],
+   "slice": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 3
+  },
+  "panel-blood": {
+   "at": [
+    "skin",
+    0,
+    70,
+    46,
+    46
+   ],
+   "slice": [
+    8,
+    8,
+    8,
+    8
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "modal": {
+   "at": [
+    "skin",
+    86,
+    0,
+    54,
+    54
+   ],
+   "slice": [
+    12,
+    12,
+    12,
+    12
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 0
+  },
+  "slot": {
+   "at": [
+    "skin",
+    32,
+    152,
+    30,
+    30
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 0
+  },
+  "slot-hover": {
+   "at": [
+    "skin",
+    92,
+    152,
+    30,
+    30
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 0
+  },
+  "slot-valid": {
+   "at": [
+    "skin",
+    152,
+    152,
+    30,
+    30
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 0
+  },
+  "slot-invalid": {
+   "at": [
+    "skin",
+    122,
+    152,
+    30,
+    30
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 0
+  },
+  "slot-blocked": {
+   "at": [
+    "skin",
+    62,
+    152,
+    30,
+    30
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 0
+  },
+  "tooltip": {
+   "at": [
+    "skin",
+    178,
+    70,
+    36,
+    36
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "tooltip-common": {
+   "at": [
+    "skin",
+    214,
+    70,
+    36,
+    36
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "tooltip-magic": {
+   "at": [
+    "skin",
+    36,
+    116,
+    36,
+    36
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "tooltip-rare": {
+   "at": [
+    "skin",
+    72,
+    116,
+    36,
+    36
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "tooltip-cursed": {
+   "at": [
+    "skin",
+    0,
+    116,
+    36,
+    36
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "tooltip-relic": {
+   "at": [
+    "skin",
+    108,
+    116,
+    36,
+    36
+   ],
+   "slice": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn": {
+   "at": [
+    "skin",
+    184,
+    184,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn-hover": {
+   "at": [
+    "skin",
+    72,
+    208,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn-pressed": {
+   "at": [
+    "skin",
+    108,
+    208,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn-disabled": {
+   "at": [
+    "skin",
+    36,
+    208,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn-primary": {
+   "at": [
+    "skin",
+    144,
+    208,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn-primary-hover": {
+   "at": [
+    "skin",
+    180,
+    208,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn-primary-pressed": {
+   "at": [
+    "skin",
+    216,
+    208,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn-danger": {
+   "at": [
+    "skin",
+    220,
+    184,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn-danger-hover": {
+   "at": [
+    "skin",
+    0,
+    208,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "btn-selected": {
+   "at": [
+    "skin",
+    0,
+    224,
+    36,
+    16
+   ],
+   "slice": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "tab": {
+   "at": [
+    "skin",
+    156,
+    224,
+    36,
+    12
+   ],
+   "slice": [
+    4,
+    4,
+    0,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "tab-hover": {
+   "at": [
+    "skin",
+    0,
+    240,
+    36,
+    12
+   ],
+   "slice": [
+    4,
+    4,
+    0,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "tab-active": {
+   "at": [
+    "skin",
+    192,
+    224,
+    36,
+    12
+   ],
+   "slice": [
+    4,
+    4,
+    0,
+    4
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "panel-dark": {
+   "at": [
+    "skin",
+    50,
+    224,
+    14,
+    14
+   ],
+   "slice": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 2
+  },
+  "panel-plain": {
+   "at": [
+    "skin",
+    56,
+    240,
+    12,
+    12
+   ],
+   "slice": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 2
+  },
+  "header": {
+   "at": [
+    "skin",
+    120,
+    184,
+    28,
+    22
+   ],
+   "slice": [
+    0,
+    6,
+    6,
+    6
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "bar": {
+   "at": [
+    "skin",
+    243,
+    240,
+    8,
+    8
+   ],
+   "slice": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "fill": false,
+   "repeat": "stretch",
+   "pad": 0
+  },
+  "input": {
+   "at": [
+    "skin",
+    36,
+    224,
+    14,
+    14
+   ],
+   "slice": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  },
+  "well": {
+   "at": [
+    "skin",
+    64,
+    224,
+    14,
+    14
+   ],
+   "slice": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "fill": true,
+   "repeat": "repeat",
+   "pad": 1
+  }
+ },
+ "images": {
+  "cell": [
+   "skin",
+   182,
+   152,
+   24,
+   24
+  ],
+  "cell-hover": [
+   "skin",
+   206,
+   152,
+   24,
+   24
+  ],
+  "cell-valid": [
+   "skin",
+   24,
+   184,
+   24,
+   24
+  ],
+  "cell-invalid": [
+   "skin",
+   230,
+   152,
+   24,
+   24
+  ],
+  "cell-occupied": [
+   "skin",
+   0,
+   184,
+   24,
+   24
+  ],
+  "seal": [
+   "skin",
+   78,
+   224,
+   13,
+   13
+  ],
+  "seal-common": [
+   "skin",
+   91,
+   224,
+   13,
+   13
+  ],
+  "seal-magic": [
+   "skin",
+   117,
+   224,
+   13,
+   13
+  ],
+  "seal-rare": [
+   "skin",
+   130,
+   224,
+   13,
+   13
+  ],
+  "seal-cursed": [
+   "skin",
+   104,
+   224,
+   13,
+   13
+  ],
+  "seal-relic": [
+   "skin",
+   143,
+   224,
+   13,
+   13
+  ],
+  "corner": [
+   "skin",
+   135,
+   240,
+   9,
+   9
+  ],
+  "divider": [
+   "skin",
+   214,
+   252,
+   16,
+   5
+  ],
+  "divider-cap": [
+   "skin",
+   207,
+   252,
+   7,
+   7
+  ],
+  "divider-bone": [
+   "skin",
+   230,
+   252,
+   16,
+   5
+  ],
+  "divider-bone-cap": [
+   "skin",
+   200,
+   252,
+   7,
+   7
+  ],
+  "portrait-frame-32": [
+   "skin",
+   0,
+   152,
+   32,
+   32
+  ],
+  "portrait-frame-48": [
+   "skin",
+   188,
+   0,
+   48,
+   48
+  ],
+  "portrait-frame-64": [
+   "skin",
+   22,
+   0,
+   64,
+   64
+  ],
+  "bar-notch": [
+   "skin",
+   240,
+   240,
+   3,
+   9
+  ],
+  "scroll-thumb": [
+   "skin",
+   251,
+   240,
+   4,
+   8
+  ],
+  "scroll-track": [
+   "skin",
+   0,
+   252,
+   4,
+   8
+  ],
+  "light-bands": [
+   "skin",
+   4,
+   252,
+   100,
+   7
+  ],
+  "bar-hp-fill": [
+   "skin",
+   144,
+   252,
+   8,
+   7
+  ],
+  "bar-hp-back": [
+   "skin",
+   136,
+   252,
+   8,
+   7
+  ],
+  "bar-hp-fill-tall": [
+   "skin",
+   184,
+   240,
+   8,
+   9
+  ],
+  "bar-hp-back-tall": [
+   "skin",
+   176,
+   240,
+   8,
+   9
+  ],
+  "bar-hp-fill-thin": [
+   "skin",
+   32,
+   260,
+   8,
+   4
+  ],
+  "bar-hp-back-thin": [
+   "skin",
+   24,
+   260,
+   8,
+   4
+  ],
+  "bar-essence-fill": [
+   "skin",
+   128,
+   252,
+   8,
+   7
+  ],
+  "bar-essence-back": [
+   "skin",
+   120,
+   252,
+   8,
+   7
+  ],
+  "bar-essence-fill-tall": [
+   "skin",
+   168,
+   240,
+   8,
+   9
+  ],
+  "bar-essence-back-tall": [
+   "skin",
+   160,
+   240,
+   8,
+   9
+  ],
+  "bar-essence-fill-thin": [
+   "skin",
+   16,
+   260,
+   8,
+   4
+  ],
+  "bar-essence-back-thin": [
+   "skin",
+   8,
+   260,
+   8,
+   4
+  ],
+  "bar-stress-fill": [
+   "skin",
+   176,
+   252,
+   8,
+   7
+  ],
+  "bar-stress-back": [
+   "skin",
+   168,
+   252,
+   8,
+   7
+  ],
+  "bar-stress-fill-tall": [
+   "skin",
+   216,
+   240,
+   8,
+   9
+  ],
+  "bar-stress-back-tall": [
+   "skin",
+   208,
+   240,
+   8,
+   9
+  ],
+  "bar-stress-fill-thin": [
+   "skin",
+   64,
+   260,
+   8,
+   4
+  ],
+  "bar-stress-back-thin": [
+   "skin",
+   56,
+   260,
+   8,
+   4
+  ],
+  "bar-xp-fill": [
+   "skin",
+   192,
+   252,
+   8,
+   7
+  ],
+  "bar-xp-back": [
+   "skin",
+   184,
+   252,
+   8,
+   7
+  ],
+  "bar-xp-fill-tall": [
+   "skin",
+   232,
+   240,
+   8,
+   9
+  ],
+  "bar-xp-back-tall": [
+   "skin",
+   224,
+   240,
+   8,
+   9
+  ],
+  "bar-xp-fill-thin": [
+   "skin",
+   80,
+   260,
+   8,
+   4
+  ],
+  "bar-xp-back-thin": [
+   "skin",
+   72,
+   260,
+   8,
+   4
+  ],
+  "bar-light-fill": [
+   "skin",
+   160,
+   252,
+   8,
+   7
+  ],
+  "bar-light-back": [
+   "skin",
+   152,
+   252,
+   8,
+   7
+  ],
+  "bar-light-fill-tall": [
+   "skin",
+   200,
+   240,
+   8,
+   9
+  ],
+  "bar-light-back-tall": [
+   "skin",
+   192,
+   240,
+   8,
+   9
+  ],
+  "bar-light-fill-thin": [
+   "skin",
+   48,
+   260,
+   8,
+   4
+  ],
+  "bar-light-back-thin": [
+   "skin",
+   40,
+   260,
+   8,
+   4
+  ],
+  "bar-atb-fill": [
+   "skin",
+   112,
+   252,
+   8,
+   7
+  ],
+  "bar-atb-back": [
+   "skin",
+   104,
+   252,
+   8,
+   7
+  ],
+  "bar-atb-fill-tall": [
+   "skin",
+   152,
+   240,
+   8,
+   9
+  ],
+  "bar-atb-back-tall": [
+   "skin",
+   144,
+   240,
+   8,
+   9
+  ],
+  "bar-atb-fill-thin": [
+   "skin",
+   0,
+   260,
+   8,
+   4
+  ],
+  "bar-atb-back-thin": [
+   "skin",
+   246,
+   252,
+   8,
+   4
+  ],
+  "ghost-head": [
+   "skin",
+   84,
+   184,
+   24,
+   23
+  ],
+  "ghost-chest": [
+   "skin",
+   144,
+   116,
+   36,
+   36
+  ],
+  "ghost-hands": [
+   "skin",
+   48,
+   184,
+   24,
+   24
+  ],
+  "ghost-legs": [
+   "skin",
+   224,
+   116,
+   19,
+   36
+  ],
+  "ghost-feet": [
+   "skin",
+   160,
+   184,
+   24,
+   21
+  ],
+  "ghost-neck": [
+   "skin",
+   104,
+   240,
+   11,
+   12
+  ],
+  "ghost-medallion": [
+   "skin",
+   125,
+   240,
+   10,
+   12
+  ],
+  "ghost-ring1": [
+   "skin",
+   80,
+   240,
+   12,
+   12
+  ],
+  "ghost-ring2": [
+   "skin",
+   92,
+   240,
+   12,
+   12
+  ],
+  "ghost-mainHand": [
+   "skin",
+   0,
+   0,
+   22,
+   70
+  ],
+  "ghost-offHand": [
+   "skin",
+   203,
+   116,
+   21,
+   36
+  ],
+  "ghost-belt": [
+   "skin",
+   36,
+   240,
+   20,
+   12
+  ],
+  "ghost-backpack": [
+   "skin",
+   180,
+   116,
+   23,
+   36
+  ],
+  "ghost-pouch": [
+   "skin",
+   148,
+   184,
+   12,
+   22
+  ],
+  "ghost-scroll": [
+   "skin",
+   108,
+   184,
+   12,
+   23
+  ],
+  "ghost-prosthetic-arm": [
+   "skin",
+   72,
+   184,
+   12,
+   24
+  ],
+  "ghost-prosthetic-leg": [
+   "skin",
+   243,
+   116,
+   12,
+   35
+  ],
+  "ghost-prosthetic-eye": [
+   "skin",
+   68,
+   240,
+   12,
+   12
+  ],
+  "ghost-belt-slot": [
+   "skin",
+   115,
+   240,
+   10,
+   12
+  ]
+ }
+}
