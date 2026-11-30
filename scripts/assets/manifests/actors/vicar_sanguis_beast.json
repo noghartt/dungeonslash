@@ -82,6 +82,9 @@
   "dist": {
    "1": 2.0
   },
+  "rankDistances": {
+   "1": 2.0
+  },
   "footY": 951,
   "anchorX": 502,
   "headY": 250,
