@@ -564,6 +564,48 @@ def facets(cv, scale=(8.0, 6.0), light=(0.5, -0.7, 0.5), seed=0, tilt=0.8, crack
     return sh, cr
 
 
+def capsule(cv, p0, p1, r0, r1):
+    """Tapered capsule (finger, grip, limb): returns (mask, normal) with a true cylindrical cross-section."""
+    X, Y = cv.X, cv.Y
+    x0, y0 = p0
+    dx, dy = p1[0] - x0, p1[1] - y0
+    L2 = dx * dx + dy * dy + 1e-9
+    t = np.clip(((X - x0) * dx + (Y - y0) * dy) / L2, 0, 1)
+    ox = X - (x0 + t * dx)
+    oy = Y - (y0 + t * dy)
+    dist = np.hypot(ox, oy)
+    r = r0 + (r1 - r0) * t
+    m = np.clip((r - dist) * cv.s + 0.5, 0, 1)
+    q = np.clip(dist / np.maximum(r, 1e-6), 0, 1)
+    nz = np.sqrt(np.clip(1 - q * q, 0, 1))
+    n = np.stack([ox / np.maximum(r, 1e-6), oy / np.maximum(r, 1e-6), nz], -1)
+    return m, n
+
+
+def blob(cv, cx, cy, rx, ry, rot=0.0):
+    """Ellipsoid (mask, normal), rotated by rot radians."""
+    X, Y = cv.X - cx, cv.Y - cy
+    c, s = np.cos(rot), np.sin(rot)
+    u = (X * c + Y * s) / rx
+    v = (-X * s + Y * c) / ry
+    r2 = u * u + v * v
+    m = np.clip((1 - r2) * min(rx, ry) * cv.s / 2 + 0.5, 0, 1)
+    nz = np.sqrt(np.clip(1 - r2, 0, 1))
+    nx = u * c - v * s
+    ny = u * s + v * c
+    n = np.stack([nx, ny, nz], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9
+    return m, n
+
+
+def lit_value(n, lights, amb=0.1):
+    """Sum of lambert terms: lights = [((x, y, z), strength), ...] (screen-space directions TOWARD the light)."""
+    v = amb
+    for d, k in lights:
+        v = v + lambert(n, d) * k
+    return v
+
+
 def lambert(n, ldir):
     l = np.asarray(ldir, np.float64)
     l = l / np.linalg.norm(l)
