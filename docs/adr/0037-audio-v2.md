@@ -27,18 +27,22 @@ owner per event (the director), bounded voices, the mobile unlock and page sleep
   pipeline in `scripts/assets/audio/`; provenance per id in `scripts/assets/manifests/audio/`. Raw downloads and
   rejected takes are not committed (`local/assets-v2/audio`). Prompts never name artists, bands, songs or games.
 * **The synth stays**, complete, as (a) the other value of a player setting and (b) the fallback of every id the
-  pack does not have, and of every file that fails to fetch or decode (given up for the session).
+  pack does not have, of every file that fails to decode (given up for the session) or to fetch (that play only:
+  the next request fetches again), and of everything when the browser cannot decode the format (below).
 * **Discovered, never named.** `src/audio/pack.ts` globs `/assets/v2/audio/audio.json` (bundled as text) and
   `/assets/v2/audio/**/*.ogg` (URLs: Vite emits them, hashed, into `dist/assets`, so `pnpm build`, preview and the
   Cloudflare deploy ship them like the art's PNGs). The index is trusted for nothing: unknown ids, files it names
   that are not in the pack, bad numbers are dropped or clamped and listed (`__ds.audio().engine.pack.problems`).
-  A missing folder or `audio.json` is simply an empty pack.
+  A missing folder or `audio.json` is simply an empty pack. An `.ogg` is never inlined into the JS as a data URL
+  (`build.assetsInlineLimit` returns false for them), however short the take.
 
 ### Playing the files (`src/audio/index.ts`, `bank.ts`)
 
 * **Nothing is fetched under the legacy set, nor before `init()`** — except the bytes (not the decode) of a track
   asked for before the first gesture. After `init()` under v2 every effect take is fetched and decoded in the
-  background, four at a time, and kept (a few MB). Until a take is decoded, that play is the synth.
+  background, four at a time, and kept: decoded memory is about takes × seconds × 48000 × 4 bytes per channel
+  (192 KB per mono second; 100 one-second takes ≈ 19 MB, so it depends on the take lengths the pack ships).
+  Until a take is decoded, that play is the synth.
 * **Effects**: a random decoded take, never the same take twice in a row when another is decoded, through the same
   16-strip effect rack with the same pitch / gain variation and priority (the index's `gain` multiplies the
   volume). `loop: true` in the index is informational: `audio.sfx` plays one pass, as the synth does today (no
@@ -48,13 +52,26 @@ owner per event (the director), bounded voices, the mobile unlock and page sleep
   most two fed at a time; a synth track and a v2 track crossfade into each other). A track is decoded on its first
   `playMusic`; **the previous track plays on while it decodes; if the file is not decoded within 1.5 s
   (`DECODE_GRACE_MS`) that play is the synth** (the decode goes on, so the next play is the file). A file that
-  fails is the synth at once. At most three decoded tracks stay resident (~45 MB per 2-minute stereo track);
+  fails to decode is the synth at once. At most three decoded tracks stay resident (`MUSIC_RESIDENT`; ~45 MB per
+  2-minute stereo track), one on a coarse-pointer device (`matchMedia('(pointer: coarse)')`: phones and tablets);
   compressed bytes are kept, so a re-decode costs no fetch. The likely next track's bytes are prefetched
   (`NEXT_TRACK`: title → village → ossuary → battle → victory…).
-* **Intensity** on a v2 file: `battle` and `boss` (the synth's layered scores) get a lowpass that opens from
-  ≈3 kHz at intensity 0 to fully open at 1 and a lift of ≈1 dB; other tracks are untouched (as in the synth,
-  where only those two scores have layers).
+* **Intensity** on a v2 file: `battle` and `boss` (the synth's layered scores) get a lowpass that sweeps from
+  ≈6 kHz at intensity 0 to fully open (20 kHz) at 0.5 and above — the default intensity is the file as mixed —
+  and a lift of ≈1 dB; other tracks are untouched (as in the synth, where only those two scores have layers). The
+  filter's Q is −3.01: WebAudio reads a lowpass Q in dB, and −3.01 dB is the flat (Butterworth) response.
 * Sleep, unlock and `init()` idempotence are those of ADR 0027: buffer sources freeze with the suspended clock.
+
+### Browsers that cannot decode Ogg Opus
+
+* Some Safari / iOS versions do not decode Ogg Opus. Before anything of the pack is fetched, the engine decodes
+  once an embedded 170-byte Ogg Opus clip of silence (an `OfflineAudioContext` needs no gesture, so this happens
+  at load; else with the live context in `init()`, which waits for it before the first track). A rejection (or no
+  answer within 3 s) sets `v2Unsupported`: under the v2 set every effect and track is the synth, nothing is
+  fetched or decoded, and `audioV2Status()` says `v2Unsupported: true`. Settings → Sound keeps the player's
+  choice and says *"Remastered is not supported by this browser — playing Classic"*
+  (`settings-sound-unsupported`), through the port's `v2Supported()` (optional) and `soundV2Unsupported`.
+  Transcoding a second format (AAC/MP4) for those browsers is left for when they matter.
 
 ### The setting
 
@@ -72,7 +89,8 @@ owner per event (the director), bounded voices, the mobile unlock and page sleep
   own button, a loop-seam audition per track (the last 4 s of the file into the first 4 s after `loopStart`), and
   keep / reject verdicts with notes collected as JSON to copy (kept in `localStorage`). `?pack=fixture` loads a
   tiny fixture pack of test tones (`src/dev/jukebox/fixture`) so the v2 path is testable whatever the pack holds
-  (`scripts/scenarios/audio-v2.mjs`).
+  (`scripts/scenarios/audio-v2.mjs`). The fixture is a local tool: the deploy build (`DS_DEPLOY=1`) aliases
+  `src/dev/jukebox/fixture-pack.ts` to a stub, so its files do not ship.
 * The offline renders (`renderTrack`, `renderSfx`, `audio:check`) stay synth-only; the files are measured by the
   generation pipeline (loudness, true peak, seams on the decoded Ogg).
 
@@ -84,4 +102,5 @@ owner per event (the director), bounded voices, the mobile unlock and page sleep
 * Timing and tone of a fight's sounds now depend on files the engine cannot tweak; a bad take is fixed by
   regenerating or rejecting it, not by editing a patch.
 * The first play of a track on a slow connection may be the synth (1.5 s grace), and the next play the file.
+* Players on a browser without Ogg Opus hear the synth whatever they pick, until a second format is shipped.
 * AI-generated audio must be disclosed with the art (ADR 0036's provenance; `scripts/assets/manifests/audio/`).

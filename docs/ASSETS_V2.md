@@ -492,10 +492,15 @@ How the runtime reads it (`src/audio/pack.ts`, `bank.ts`, `index.ts`):
 
 * **Discovery**: Vite globs `/assets/v2/audio/audio.json` (as text) and `/assets/v2/audio/**/*.ogg` (as URLs,
   emitted hashed into `dist/assets`). An index entry whose file is not in the pack is dropped with a problem, so
-  commit the files and the index together. Problems: `__ds.audio().engine.pack.problems`, and in the jukebox.
+  commit the files and the index together; so is a number out of range (clamped). Problems:
+  `__ds.audio().engine.pack.problems` (the shipped pack must have none: `pack.test.ts`), and in the jukebox. The
+  build never inlines an `.ogg` into the JS (`assetsInlineLimit` in `vite.config.ts`), however short.
 * **Loading**: nothing before `init()` (but a requested track's bytes) and nothing under the legacy set; effects
   decode in the background after `init()`; a track decodes on first play, with a 1.5 s grace before that play
-  falls back to the synth; three decoded tracks stay resident.
+  falls back to the synth; three decoded tracks stay resident (one on a coarse-pointer device). A browser that
+  cannot decode Ogg Opus (some Safari / iOS versions; probed once with an embedded 170-byte clip) plays the synth
+  under either set and fetches nothing.
 * **Listen**: `nix develop -c pnpm build && pnpm preview`, open `/jukebox.html` — the ◆ marks ids with files, the
   Synth / v2 switch flips the plates, section 04 plays every take and loop seam and collects keep / reject
-  verdicts as JSON. `/jukebox.html?pack=fixture` is the test fixture, not the pack.
+  verdicts as JSON. `/jukebox.html?pack=fixture` is the test fixture, not the pack (local builds only: the
+  `DS_DEPLOY=1` build leaves it out).
