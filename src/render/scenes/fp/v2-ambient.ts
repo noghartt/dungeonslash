@@ -59,9 +59,9 @@ export const V2_AMBIENT = {
   /**
    * a shaft through a crack of the vault (the catacombs and the drowned vaults let the night in where no grate
    * was built): how far ahead of the eye they may fall, how far to the side (outside the lane a fight stands in),
-   * widths, light, and the radius of the pool where it lands
+   * how far their top lies further down the hall, widths, light, and the radius of the pool where it lands
    */
-  crack: { ahead: [2.5, 4.9], side: [1.22, 1.4], lean: 0.36, r0: 0.08, r1: 0.26, strength: 0.85, rays: 2, pool: 0.6, density: 0.55 },
+  crack: { ahead: [2.5, 4.9], side: [1.12, 1.26], lean: 0.55, r0: 0.08, r1: 0.24, strength: 0.85, rays: 2, pool: 0.6, density: 0.55 },
   /** glare per kind of fire: radius (world units) and light at the flame */
   glare: { torch: [0.5, 0.85], brazier: [0.55, 0.85], campfire: [0.62, 0.9], candle: [0.26, 0.6] } as Record<StageFire['kind'], readonly [number, number]>,
   /** most shafts / glares staged in one frame (the nearest are kept) */
@@ -206,7 +206,7 @@ export function stageV2Ambient(st: Stage, o: AmbientOptions): { shafts: number; 
     const n = op.kind === 'window' ? V2_AMBIENT.window : V2_AMBIENT.grate;
     shafts.push({ x0: op.x0, y0: op.y0, z0: op.z0, x1: op.x1, y1: op.y1, z1: 0, r0: n.r0, r1: n.r1, color: outer, strength: n.strength * (op.kind === 'sky' ? 1.2 : 1), rays: n.rays, seed: Math.round(op.x0 * 7 + op.y0 * 13), haze, ...(op.kind === 'window' ? { density: V2_AMBIENT.window.density } : { pool: n.r1 * 1.3 }) });
   }
-  // cracks of the vault: seeded by the place, on the flanks of the hall, leaning in from the wall side
+  // cracks of the vault: seeded by the place, on the flanks of the hall
   const cracks = CRACKS[o.dungeon] ?? 0;
   if (cracks > 0) {
     const c = V2_AMBIENT.crack;
@@ -224,8 +224,10 @@ export function stageV2Ambient(st: Stage, o: AmbientOptions): { shafts: number; 
       const side = sign * (c.side[0] + (c.side[1] - c.side[0]) * hash(o.seed, k * 5 + 13));
       const x1 = cam.x + fx * ahead - fy * side;
       const y1 = cam.y + fy * ahead + fx * side;
-      const x0 = cam.x + fx * (ahead + 0.15) - fy * (side + sign * c.lean);
-      const y0 = cam.y + fy * (ahead + 0.15) + fx * (side + sign * c.lean);
+      // it leans along the hall (its top further from the eye), so it stands between the lane and the wall and
+      // never crosses the fan
+      const x0 = cam.x + fx * (ahead + c.lean) - fy * (side + sign * 0.08);
+      const y0 = cam.y + fy * (ahead + c.lean) + fx * (side + sign * 0.08);
       if (!open(x1, y1)) continue;
       const s: V2Shaft = { x0, y0, z0: st.map.ceilingHeight, x1, y1, z1: 0, r0: c.r0, r1: c.r1, color: outer, strength: c.strength, rays: c.rays, seed: k * 7 + 5, haze, density: c.density, pool: c.pool };
       shafts.push(s);

@@ -43,7 +43,7 @@ import { COMPOSE_MS, GAME_H, GAME_HORIZON, GAME_W, gameFrame } from '../fp/frame
 import { addHeroLight, clipRuns, drawHeroView, heroAction, heroAnimClip, heroClip, heroLookOf, heroView, viewPoint, type HeroClip, type HeroLook, type PlayingClip } from '../fp/hero';
 import { poolDecal } from '../fp/gore';
 import { standActor } from '../fp/staging';
-import { placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
+import { placeAmbient, placeFog, placeKey, placeMap, placeOf, stagePlace, type PlaceSpec } from '../fp/place';
 import { hirelingFaces } from '../fp/company';
 import { COMPANY_SPOT, STAGE, STRIKE_DIST, companyFloatSpot, heightOnScreen, slotSpot } from './layout';
 import { battle } from './session';
@@ -1249,8 +1249,8 @@ export class BattleScene implements Scene, Stage {
   private debugStatus: string | null = null;
 
   /** What the fx layer drew in the last composed frame: by sheets of the pack, by the procedural layer (tools). */
-  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number; roles: Record<string, number> } {
-    return { ...this.effects.drawn, roles: v2ScreenDrawn() };
+  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number; roles: Record<string, number>; ambient: { shafts: number; glares: number; sprites: number } } {
+    return { ...this.effects.drawn, roles: v2ScreenDrawn(), ambient: placeAmbient() };
   }
 
   /** Forget everything `playFx` started (tools). */
@@ -1319,7 +1319,7 @@ export interface BattleDebug {
   /** forget everything `playFx` started */
   clearFx(): void;
   /** what the fx layer drew in the last composed frame: effects by sheets of the pack / by the procedural layer */
-  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number; /** the pack's screen borders drawn, by role, with their reach 0..1 */ roles: Record<string, number> };
+  fxDrawn(): { v2: number; legacy: number; carriers: number; screenV2: number; screenLegacy: number; /** the pack's screen borders drawn, by role, with their reach 0..1 */ roles: Record<string, number>; /** what the v2 ambience staged: light shafts, glares, sprites of the pack */ ambient: { shafts: number; glares: number; sprites: number } };
 }
 
 function installDebug(scene: BattleScene): void {

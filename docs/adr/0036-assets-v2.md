@@ -224,10 +224,12 @@ What the slice left open (above: "the next pass, on the hooks above") is built. 
   without the stipple. Shafts come from the map's own tiles (ids with `oculus` / `grate` / `window` / `grille`,
   cells open to the sky) so painted textures get them for free, plus seeded cracks of the vault in the Ossuary
   and the Abbey; in a room staged for a fight they fall short of the lane.
-* **Cost.** Measured in Node on the 640×360 frame (M4 Pro, the three dungeons' combat rooms): the shaft pass
-  0.3–0.6 ms, the glare pass 0.06–0.2 ms, of a frame of about 8.5 ms; no lights are added (pools and motes are
-  drawn by the shaft pass). Kept there by three rules: at most four shafts, none nearer than 2.2 cells (a shaft a
-  cell away covers a third of the screen), no square root or sine per pixel.
+* **Cost.** Measured in headless Chrome (M4 Pro, `__dsBattle.bench(300)`, the slice's fight — soldier, ghoul,
+  archer, soldier — in the Ossuary, three shafts and two glares staged, the two sets alternated): **9.0 ms** per
+  composed frame with v2 against **8.9 ms** legacy. In Node on the 640×360 frame the shaft pass is 0.3–0.6 ms and
+  the glare pass 0.06–0.2 ms in the three dungeons' combat rooms; no lights are added (pools and motes are drawn
+  by the shaft pass). Kept there by three rules: at most four shafts, none nearer than 2.2 cells (a shaft a cell
+  away covers a third of the screen), no square root or sine per pixel.
 * **Animated tiles** are frames on the `FpTexture` (`frames`, `fps`); `compileFpMap(map, tMs)` points the compiled
   map at the frames of the scene's time once per rendered frame — flats swap their texel array, wall stacks are
   built per frame combination and cached — so a map without animated tiles pays nothing and the hot loops are
