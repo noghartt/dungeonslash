@@ -15,16 +15,16 @@
 //
 // Outputs (media is not committed): walkthrough.mp4 (1280×720, the game's exact 2×, H.264 high + AAC, two-pass
 // loudnorm to −14 LUFS), walkthrough-1080p.mp4 (×3 nearest then area down to 1920×1080), walkthrough-poster.png
-// (+ -1080p), walkthrough-chapters.txt, contact-sheet.png.
-import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+// , walkthrough-chapters.txt, walkthrough-shotlist.txt, contact-sheet.png.
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { launchBrowser } from './browser.mjs';
 import { shoot, stepFrames } from './capture.mjs';
 import { resolveBase } from './server.mjs';
 import { buildFight } from '../scenarios/battle-lib/fixture.mjs';
 import { FIGHTS } from './trailer-fights.mjs';
-import { checkPage, ffmpeg, filmCard, filmFight, findFfmpeg, mixAudio, openPage, ramp, renderShotAudio, sequence, shootShotFrame } from './trailer-kit.mjs';
+import { checkPage, ffmpeg, filmCard, filmFight, findFfmpeg, mixAudio, openPage, renderShotAudio, sequence, shootShotFrame } from './trailer-kit.mjs';
 import { abbeyAftermath, abbeyFight, abbeyMapState, HERO, homeState, maimedState, PACK_HOLE } from './trailer-walkthrough-states.mjs';
 
 const FPS = 30;
@@ -127,7 +127,7 @@ const CAPTIONS = [
   { to: 'pack', label: 'The pack', y: 326, rows: [[{ text: 'Every slot counts.', at: ['pack', 0] }, { text: 'The pouch is safe.', at: ['pack', 4.5], tone: 'blood' }]] },
   { to: 'tree', label: 'The passive tree', y: 318, rows: [[{ text: '204 nodes. Spend with care.', at: ['tree', 0] }]] },
   { to: 'tactics', label: 'Tactics', y: 300, rows: [[{ text: 'Write your tactics…', at: ['tactics', 0] }]] },
-  { to: 'glossary', label: 'Glossary', y: 322, rows: [[{ text: 'Every word explains itself', at: ['glossary', 0] }]] },
+  { to: 'glossary', label: 'Glossary', y: 322, rows: [[{ text: 'Follow a term three deep', at: ['glossary', 0] }]] },
   { to: 'gate', label: "The Gravedigger's Gate", y: 268, rows: [[{ text: 'Three dungeons.', at: ['gate', 0] }, { text: 'One is drowned.', at: ['gate', 3], tone: 'frost' }]] },
   { to: 'shrine', label: 'The Drowned Abbey', y: 300, rows: [[{ text: 'Choose your path', at: ['map', 0] }]] },
   { to: 'rule', y: 262, rows: [[{ text: '…then watch them fight', at: ['rule', 0], tone: 'blood' }]] },
@@ -296,6 +296,17 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
  * A filmed UI session: the page, its mouse, and the shots it films. `frame()` steps the game 1/30 s and, inside a
  * shot being filmed, draws the caption and the cursor and screenshots it.
  */
+// Under compositor load the capture kit can exhaust its six samples. Retry on the *same*
+// virtual frame (or replay a seeded fight from its mark), never keep a mismatched PNG.
+async function stableTake(capture) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await capture(); } catch (error) {
+      if (!error.message.includes('no two captures') || attempt === 3) throw error;
+      console.warn(`Retrying unstable capture (take ${attempt + 1})`);
+    }
+  }
+}
+
 class Director {
   constructor(page, { film, frameDir, timeline, stills = [] }) {
     this.page = page;
@@ -322,7 +333,7 @@ class Director {
     if (!this.shot) return;
     if (this.k >= this.shot.frames) throw new Error(`shot ${this.shot.id}: its script runs past its ${this.shot.frames} frames`);
     if (this.film(this.shot)) {
-      await shootShotFrame(this.page, this.shot, this.k, this.frameDir(this.shot.id), (page, shot, k) => this.decorate(page, shot, k));
+      await stableTake(() => shootShotFrame(this.page, this.shot, this.k, this.frameDir(this.shot.id), (page, shot, k) => this.decorate(page, shot, k)));
       for (const st of this.stills) {
         if (st.id !== this.shot.id || st.k !== this.k) continue;
         await this.page.evaluate(drawCaption, null);
@@ -454,7 +465,7 @@ class Director {
   }
 }
 
-const testIds = (prefix) => [...document.querySelectorAll(`[data-testid^="${prefix}"]`)].map((e) => e.dataset.testid);
+
 
 /**
  * The UI sessions. `boot` the URL the page starts from, `state()` the game handed to it (or `enter(page)` for a scene
@@ -736,8 +747,6 @@ const SCENES = {
     },
   },
 };
-void testIds;
-
 export async function runWalkthrough(values) {
   const { shots, runs, totalFrames } = plan();
   const timeline = captionTimeline(shots);
@@ -792,11 +801,11 @@ export async function runWalkthrough(values) {
       log(`Filming ${key}`);
       let clips = {};
       if (s.scene) clips = await filmScene(browser,base,key,{shots,film,frameDir,timeline,stills:[],log});
-      else if (s.card) await filmCard(browser,base,key,wanted,{fps:FPS,frameDir,outDir,log,decorate});
+      else if (s.card) await stableTake(() => filmCard(browser,base,key,wanted,{fps:FPS,frameDir,outDir,log,decorate}));
       else {
         const spec = s.walk ? WALK_SPEC : FIGHTS[key];
         const fight = s.walk ? await abbeyFight(WALK_FIGHTS[key]) : await buildFight({...spec.fight,name:HERO.name});
-        clips = await filmFight(browser,base,{key,spec,fight,wanted,fps:FPS,frameDir,outDir,log,decorate});
+        clips = await stableTake(() => filmFight(browser,base,{key,spec,fight,wanted,fps:FPS,frameDir,outDir,log,decorate}));
       }
       for (const [id,a] of Object.entries(clips)) {
         writeFileSync(audio(id),Buffer.from(a.data.buffer));
@@ -826,6 +835,12 @@ export async function runWalkthrough(values) {
     const pick=shots.map(s=>`eq(n,${s.start+Math.floor(s.frames*0.78)})`).join('+');
     ffmpeg(ff,['-i',master,'-vf',`select='${pick}',scale=320:180:flags=area,tile=4x7`,'-frames:v','1',join(outDir,'contact-sheet.png')]);
     writeFileSync(join(outDir,'walkthrough-chapters.txt'),shots.filter(s=>s.chapter).map(s=>`${stamp(s.start/FPS)} ${s.chapter}`).join('\n')+'\n');
+    const sec = f => (f / FPS).toFixed(2);
+    writeFileSync(join(outDir, 'walkthrough-shotlist.txt'), shots.map(s => {
+      const c = captionAt(timeline, s.start + s.frames - 1);
+      const text = c ? [...(c.label ? [c.label] : []), ...c.rows.map(row => row.map(p=>p.text).join(' '))].join(' / ') : 'DungeonSlash / dungeonslash.noghartt.dev / Play free in your browser / Every pixel and every note generated in code · Runs on phones too';
+      return `${sec(s.start)}–${sec(s.start+s.frames)}  ${s.id}  ${text}`;
+    }).join('\n')+'\n');
     return 0;
   } finally { await browser?.close(); await base.close(); }
 }
