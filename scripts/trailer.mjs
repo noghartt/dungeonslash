@@ -45,6 +45,9 @@ const { values } = parseCli(
 if (values.cut === 'full') {
   const { runFullCut } = await import('./lib/trailer-full.mjs');
   process.exitCode = await runFullCut(values);
+} else if (values.cut === 'social') {
+  const { runSocial } = await import('./lib/trailer-social.mjs');
+  process.exitCode = await runSocial(values);
 } else if (values.cut !== 'short') {
   console.error(`trailer: unknown cut "${values.cut}" (short | full)`);
   process.exitCode = 2;
