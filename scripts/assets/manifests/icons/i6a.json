@@ -1,0 +1,99 @@
+{
+ "id": "i6a",
+ "class": "icons",
+ "family": "item",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d3e-f291-72c0-a5d3-b98b4ca056e9",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 12 separate item icons laid out in a strict grid of 2 rows x 6 columns (equal tall cells, every object upright and about one and a half times as tall as wide); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\n\nThe 12 objects, row by row, left to right:\nRow 1: (1) a BEARDED AXE with a hooked beard blade, head up, wooden haft; (2) a MORNING STAR: a spiked iron ball on a short wooden haft, head up; (3) a tall KITE SHIELD, iron-rimmed, cream-white with a faded red cross, seen from the front; (4) a TATTERED ROBE of moth-eaten brown sackcloth with a rope belt, empty, front view; (5) a sleeveless boiled LEATHER JERKIN vest with buckles, empty, front view; (6) a CHAINMAIL shirt of riveted steel rings with short sleeves, empty, front view.\nRow 2: (7) a long dark HUNTER'S COAT with a short shoulder cape and brass buttons, empty, front view; (8) black silk OCCULT VESTMENTS robe embroidered with glowing violet sigils, empty, front view; (9) a pair of steel PLATE GREAVES leg armour from hip to ankle with knee cops, front view; (10) a cracked brown leather SATCHEL shoulder bag with a flap, buckle and strap; (11) a tarnished brass CANDELABRA with seven branches and stubs of black wax candles; (12) a prosthetic CLOCKWORK ARM of brass gears, pistons and articulated fingers, hand up.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  2,
+  6
+ ],
+ "ids": [
+  "bearded_axe",
+  "morning_star",
+  "kite_shield",
+  "tattered_robe",
+  "leather_jerkin",
+  "chainmail",
+  "hunter_coat",
+  "occult_vestments",
+  "plate_greaves",
+  "satchel",
+  "candelabra",
+  "clockwork_arm"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {
+   "bearded_axe": {
+    "steel_hue": 65
+   },
+   "morning_star": {
+    "steel_hue": 65
+   }
+  },
+  "sizes": {
+   "bearded_axe": [
+    48,
+    72
+   ],
+   "morning_star": [
+    48,
+    72
+   ],
+   "kite_shield": [
+    48,
+    72
+   ],
+   "tattered_robe": [
+    48,
+    72
+   ],
+   "leather_jerkin": [
+    48,
+    72
+   ],
+   "chainmail": [
+    48,
+    72
+   ],
+   "hunter_coat": [
+    48,
+    72
+   ],
+   "occult_vestments": [
+    48,
+    72
+   ],
+   "plate_greaves": [
+    48,
+    72
+   ],
+   "satchel": [
+    48,
+    72
+   ],
+   "candelabra": [
+    48,
+    72
+   ],
+   "clockwork_arm": [
+    48,
+    72
+   ]
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "id": "r6",
+ "class": "icons",
+ "family": "relic",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d47-5d87-7070-8de1-c86546792ca1",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 8 separate item icons laid out in a strict grid of 2 rows x 4 columns (equal tall cells, every object upright and about one and a half times as tall as wide); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\n\nThe 8 objects, row by row, left to right:\nRow 1: (1) a BEARDED AXE whose blade is forged as a toothed jaw, head up; (2) a white KITE SHIELD split down the middle and bound back together with gold bands of scripture; (3) a MANTLE robe stitched from grey rat pelts with rat tails hanging from the hem, empty; (4) a CHAINMAIL shirt patched with pale skin patches, stitches and small gold saint medals, empty.\nRow 2: (5) a dark violet ROBE whose lining is blank parchment pages, glowing runes writing themselves on them, empty; (6) a LEATHER JERKIN with a large pale ribcage strapped over the chest, empty; (7) a pair of rigid straight steel LEG ARMOUR greaves with no knee joint, braced with iron bars; (8) a chain SCOURGE: a wooden handle at the bottom with a long chain ending in a spiked iron ball and a small silver cross, held upright.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  2,
+  4
+ ],
+ "ids": [
+  "the_hungry_beard",
+  "the_unbroken_vow",
+  "rat_kings_mantle",
+  "the_stitched_saint",
+  "robes_of_the_unwritten",
+  "the_wardens_ribs",
+  "kneel_never",
+  "the_vael_scourge"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {
+   "the_hungry_beard": {
+    "steel_hue": 65
+   },
+   "the_vael_scourge": {
+    "steel_hue": 65
+   }
+  },
+  "sizes": {
+   "the_hungry_beard": [
+    48,
+    72
+   ],
+   "the_unbroken_vow": [
+    48,
+    72
+   ],
+   "rat_kings_mantle": [
+    48,
+    72
+   ],
+   "the_stitched_saint": [
+    48,
+    72
+   ],
+   "robes_of_the_unwritten": [
+    48,
+    72
+   ],
+   "the_wardens_ribs": [
+    48,
+    72
+   ],
+   "kneel_never": [
+    48,
+    72
+   ],
+   "the_vael_scourge": [
+    48,
+    72
+   ]
+  }
+ }
+}

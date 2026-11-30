@@ -1,0 +1,109 @@
+{
+ "id": "i3l",
+ "class": "icons",
+ "family": "item",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d3e-0be7-7493-87d4-068b78c0f2a4",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 9 separate item icons laid out in a strict grid of 1 row x 9 columns (nine equal very tall narrow columns; every object stands upright, tip up, and is very long and thin, filling the full height of its column); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\n\nThe 9 objects, row by row, left to right:\nRow 1: (1) a short RUSTED SHORTSWORD, pitted orange-brown rusty blade, point up (about three times as tall as wide); (2) a flanged iron MACE, head up, leather-wrapped handle (about three times as tall as wide); (3) a SERRATED CLEAVER saw-blade with jagged teeth along one edge, dark red stains, blade up (about three times as tall as wide); (4) a wooden PEG LEG prosthetic: a turned oak post with a leather socket and straps at the top (about three times as tall as wide); (5) a jointed IRON LEG prosthetic with a knee hinge, a spring and a flat iron foot (about three times as tall as wide); (6) a straight steel LONGSWORD with a cross-shaped hilt, point up (about four times as tall as wide); (7) a long heavy BASTARD SWORD with a long dark grip and wide blade, point up (about five times as tall as wide); (8) a long SPEAR with an ash-wood shaft and a leaf-shaped steel blade at the top (about five times as tall as wide); (9) a long GRAVEDIGGER'S SHOVEL with a worn wooden shaft, T-handle at the bottom and a dirty iron spade blade at the top (about five times as tall as wide).\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  1,
+  9
+ ],
+ "ids": [
+  "rusted_shortsword",
+  "mace",
+  "serrated_cleaver",
+  "peg_leg",
+  "iron_leg",
+  "longsword",
+  "bastard_sword",
+  "spear",
+  "gravedigger_shovel"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {
+   "rusted_shortsword": {
+    "stretch": 1.2
+   },
+   "mace": {
+    "stretch": 1.15,
+    "steel_hue": 65
+   },
+   "serrated_cleaver": {
+    "steel_hue": 65
+   },
+   "iron_leg": {
+    "steel_hue": 65
+   },
+   "longsword": {
+    "flip": "v",
+    "stretch": 1.5,
+    "steel_hue": 65
+   },
+   "bastard_sword": {
+    "flip": "v",
+    "stretch": 1.35,
+    "steel_hue": 65
+   },
+   "spear": {
+    "stretch": 1.0,
+    "steel_hue": 65
+   },
+   "gravedigger_shovel": {
+    "stretch": 1.2,
+    "steel_hue": 65
+   }
+  },
+  "sizes": {
+   "rusted_shortsword": [
+    24,
+    72
+   ],
+   "mace": [
+    24,
+    72
+   ],
+   "serrated_cleaver": [
+    24,
+    72
+   ],
+   "peg_leg": [
+    24,
+    72
+   ],
+   "iron_leg": [
+    24,
+    72
+   ],
+   "longsword": [
+    24,
+    96
+   ],
+   "bastard_sword": [
+    24,
+    120
+   ],
+   "spear": [
+    24,
+    120
+   ],
+   "gravedigger_shovel": [
+    24,
+    120
+   ]
+  }
+ }
+}

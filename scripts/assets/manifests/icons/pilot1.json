@@ -1,0 +1,112 @@
+{
+ "id": "pilot1",
+ "class": "icons",
+ "family": "item",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d37-7a0b-78e1-90a2-06b988d760a4",
+ "cost_usd": 0,
+ "refs": [
+  "docs/assets-v2/style-anchor-ossuary.jpg"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (square 1024x1024). Do not edit any other files. When done, print the exact prompt you used.\n\nAttached reference (our own image): style-anchor.jpg = the mood, palette and pixel look of the game these icons belong to. Do not copy its content.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 16 separate small item icons laid out in a strict 4 x 4 grid (4 rows, 4 columns, equal square cells, each icon centred in its cell and filling about 80 percent of the cell, wide flat green gaps between icons; icons never touch or overlap each other). Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a 24 x 24 pixel canvas and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material with a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels, bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no gradients, no glow halo, no cast shadows.\n\nThe 16 objects, row by row, left to right:\nRow 1: (1) a wooden-bead ROSARY necklace looped in a circle with a small iron cross hanging at the bottom; (2) a NECKLACE of small bone charms and teeth on a dark cord; (3) a fine SILVER CHAIN necklace looped in a circle; (4) a round gold MEDALLION with a saint's haloed face embossed, on a short ribbon.\nRow 2: (5) a round dark iron MEDALLION with a deep crimson blood-drop gem in its centre; (6) a round brass MEDALLION with an open staring EYE in its centre; (7) a plain dull dark IRON RING (finger ring seen at three-quarter angle); (8) a bright SILVER RING, plain band.\nRow 3: (9) a gold ring set with a large deep-red RUBY; (10) a ring carved from pale BONE with a tiny skull on top; (11) a heavy gold SIGNET RING with a flat engraved seal face; (12) a small brown leather COIN PURSE tied with a cord, a few gold coins showing.\nRow 4: (13) a roll of off-white linen BANDAGE with a loose end; (14) a leather strap TOURNIQUET with a wooden twist stick; (15) a small brown glass BOTTLE of antiseptic with a cork and a pale label; (16) a tiny corked clear glass VIAL of white smelling salts.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, bone and tallow, rust and old brass, dull gold, deep crimson, sickly green only for poison; each object must still read clearly against a very dark slate inventory cell (no object darker than dark slate overall: keep mid and light tones on every object). No text, no numbers, no labels, no UI frames, no cell borders, no watermark.\n\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  4,
+  4
+ ],
+ "ids": [
+  "rosary",
+  "bone_charm_necklace",
+  "silver_chain",
+  "medallion_of_saints",
+  "blood_medallion",
+  "eye_medallion",
+  "iron_band",
+  "silver_ring",
+  "blood_ruby_ring",
+  "bone_ring",
+  "signet_ring",
+  "coin_purse",
+  "bandage",
+  "tourniquet",
+  "antiseptic",
+  "smelling_salts"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {},
+  "sizes": {
+   "rosary": [
+    24,
+    24
+   ],
+   "bone_charm_necklace": [
+    24,
+    24
+   ],
+   "silver_chain": [
+    24,
+    24
+   ],
+   "medallion_of_saints": [
+    24,
+    24
+   ],
+   "blood_medallion": [
+    24,
+    24
+   ],
+   "eye_medallion": [
+    24,
+    24
+   ],
+   "iron_band": [
+    24,
+    24
+   ],
+   "silver_ring": [
+    24,
+    24
+   ],
+   "blood_ruby_ring": [
+    24,
+    24
+   ],
+   "bone_ring": [
+    24,
+    24
+   ],
+   "signet_ring": [
+    24,
+    24
+   ],
+   "coin_purse": [
+    24,
+    24
+   ],
+   "bandage": [
+    24,
+    24
+   ],
+   "tourniquet": [
+    24,
+    24
+   ],
+   "antiseptic": [
+    24,
+    24
+   ],
+   "smelling_salts": [
+    24,
+    24
+   ]
+  }
+ }
+}

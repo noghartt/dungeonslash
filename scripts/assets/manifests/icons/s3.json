@@ -1,0 +1,57 @@
+{
+ "id": "s3",
+ "class": "icons",
+ "family": "skill / spell",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d40-6d1a-7d43-a8f0-cf0fa859bd41",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (square 1024x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an SKILL ICON SHEET for a dark gothic pixel-art dungeon crawler: 16 separate square skill icons laid out in a strict grid of 4 rows x 4 columns (equal square cells); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a 24 x 24 pixel canvas and upscaled with nearest-neighbour: big crisp square pixels of one size, 3-4 tones per material.\nEvery icon is a perfect SQUARE TILE of the same size: a thin dark BLOOD-RED iron FRAME around the edge (2 pixels thick, crimson on the top and left, near-black red on the bottom and right, a tiny rivet in each corner), inside it a very dark oxblood-black field with a faint dim glow of the accent colour behind the subject, and ONE bold simple pictogram of a monster attack filling the field, bright and readable. EXCEPTION: icon 1 has a normal dark grey wrought-iron frame instead of a red one. The pictograms:\n\nThe 16 objects, row by row, left to right:\nRow 1: (1) a small running human figure escaping to the left through a doorway (violet glow) - iron frame like a hero skill; (2) open monster jaws with two rows of pale fangs; (3) three diagonal red claw slash marks; (4) a bone arrow flying up to the right.\nRow 2: (5) a dark violet magic bolt orb with a trailing tail; (6) a screaming skull with violet sound waves coming from its mouth; (7) an open book with a small crimson flame above its pages; (8) a skeletal hand rising out of a grave mound.\nRow 3: (9) a crimson heart with a pale stitched cross on it; (10) one large baleful violet eye with small sparks around it; (11) a billowing cloud of sickly green poison gas; (12) a coiling dark tentacle whip lashing diagonally.\nRow 4: (13) dark red lips with two small pale fangs; (14) a curved sacrificial knife with red drops; (15) a battered iron shield seen from the front; (16) a three-tailed whip scourge with small iron balls.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  4,
+  4
+ ],
+ "ids": [
+  "flee",
+  "enemy_bite",
+  "enemy_claw",
+  "enemy_arrow",
+  "enemy_bolt",
+  "enemy_shriek",
+  "enemy_sermon",
+  "enemy_raise",
+  "enemy_mend",
+  "enemy_curse",
+  "enemy_breath",
+  "enemy_lash",
+  "enemy_kiss",
+  "enemy_knife",
+  "enemy_shield",
+  "enemy_scourge"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 0,
+   "outline": false,
+   "fit": [
+    24,
+    24
+   ],
+   "square": true,
+   "frame": true
+  },
+  "per": {},
+  "size": [
+   24,
+   24
+  ]
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "id": "r5",
+ "class": "icons",
+ "family": "relic",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d47-42e5-7372-a589-fd846caf7ae3",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 11 separate item icons laid out in a strict grid of 3 rows x 4 columns (equal square-ish cells); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other; the last 1 cell of the last row stays empty green. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\n\nThe 11 objects, row by row, left to right:\nRow 1: (1) a PLAGUE DOCTOR'S MASK of pale bone with a long beak, glowing sickly green eye lenses and a small halo, in profile facing left; (2) a BOOK whose cover and pages are thin pale-blue etched glass, with a silver clasp; (3) a round wooden flour-BARREL LID used as a shield, with a crude nailed handle strap and flour dust; (4) a BOOK bound in jawbones and rows of teeth, slightly open like a singing mouth.\nRow 2: (5) a TEMPLAR GREATHELM, empty, with a faint pale-blue ghost glow inside the eye slit; (6) a blood-red lace BRIDAL VEIL hood, empty; (7) a pair of PLATE GAUNTLETS with knuckle spikes wrapped in a rosary; (8) a pair of dusty worn pilgrim BOOTS with a scallop-shell badge and a walking-staff tip.\nRow 3: (9) a huge rusted iron PYRAMID-shaped HELMET with sharp edges and rust streaks; (10) a dripping wet dark teal monk COWL hood, empty, with strands of seaweed; (11) a heavy PLATE CUIRASS with big rivets and a glowing red iron heart plate in the middle of the chest.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  3,
+  4
+ ],
+ "ids": [
+  "beak_of_the_plague_saint",
+  "glass_psalter",
+  "the_millers_lid",
+  "the_hymnal_of_teeth",
+  "the_hollow_helm",
+  "the_red_brides_veil",
+  "fist_of_the_penitent",
+  "boots_of_the_long_walk",
+  "pyramid_of_penance",
+  "the_ringers_cowl",
+  "ironheart_cuirass"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {},
+  "sizes": {
+   "beak_of_the_plague_saint": [
+    48,
+    48
+   ],
+   "glass_psalter": [
+    48,
+    48
+   ],
+   "the_millers_lid": [
+    48,
+    48
+   ],
+   "the_hymnal_of_teeth": [
+    48,
+    48
+   ],
+   "the_hollow_helm": [
+    48,
+    48
+   ],
+   "the_red_brides_veil": [
+    48,
+    48
+   ],
+   "fist_of_the_penitent": [
+    48,
+    48
+   ],
+   "boots_of_the_long_walk": [
+    48,
+    48
+   ],
+   "pyramid_of_penance": [
+    48,
+    48
+   ],
+   "the_ringers_cowl": [
+    48,
+    48
+   ],
+   "ironheart_cuirass": [
+    72,
+    72
+   ]
+  }
+ }
+}

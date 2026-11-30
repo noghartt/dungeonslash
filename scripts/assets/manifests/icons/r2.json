@@ -1,0 +1,84 @@
+{
+ "id": "r2",
+ "class": "icons",
+ "family": "relic",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d45-f530-74b2-9a4c-9a8d678ddb99",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 9 separate item icons laid out in a strict grid of 2 rows x 5 columns (equal tall cells, every object upright and about twice as tall as wide); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other; the last 1 cell of the last row stays empty green. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\n\nThe 9 objects, row by row, left to right:\nRow 1: (1) a thin elegant STILETTO dagger with a black lace-wrapped grip and a wedding ring on the pommel, point up; (2) an iron LANTERN crusted with barnacles, a pale teal-blue flame burning inside with a few bubbles; (3) a woodcutter HATCHET with black thorny brambles growing through its haft and around its head, head up; (4) a slim silver LETTER-OPENER dagger with a bone handle carved as a nun, a drop of dark red at the tip, point up; (5) a dark iron CENSER on a chain, dripping red drops, with red smoke rising.\nRow 2: (6) a heavy iron LANTERN with a blinding blue-white core flame; (7) a small ghost-light LANTERN hanging from a large bent fish hook, pale green-teal glow; (8) a pair of long surgeon GLOVES stained dark red up to the wrist, fingers up; (9) a long hooked pale TOOTH blade set in a grip of black tarred cord, point up.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  2,
+  5
+ ],
+ "ids": [
+  "widows_kiss",
+  "lantern_of_the_drowned_saint",
+  "thornwife",
+  "sister_marrows_letter_opener",
+  "the_weeping_censer",
+  "the_everburning_brand",
+  "the_anglers_lure",
+  "the_surgeons_last_gloves",
+  "the_lampreys_tooth"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {
+   "widows_kiss": {
+    "steel_hue": 65
+   },
+   "thornwife": {
+    "steel_hue": 65
+   }
+  },
+  "sizes": {
+   "widows_kiss": [
+    24,
+    48
+   ],
+   "lantern_of_the_drowned_saint": [
+    24,
+    48
+   ],
+   "thornwife": [
+    24,
+    48
+   ],
+   "sister_marrows_letter_opener": [
+    24,
+    48
+   ],
+   "the_weeping_censer": [
+    24,
+    48
+   ],
+   "the_everburning_brand": [
+    24,
+    48
+   ],
+   "the_anglers_lure": [
+    24,
+    48
+   ],
+   "the_surgeons_last_gloves": [
+    24,
+    48
+   ],
+   "the_lampreys_tooth": [
+    24,
+    48
+   ]
+  }
+ }
+}

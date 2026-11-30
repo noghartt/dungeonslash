@@ -1,0 +1,49 @@
+{
+ "id": "s4",
+ "class": "icons",
+ "family": "skill / spell",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d41-6c42-7ba3-88d1-a648af258d22",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an SKILL ICON SHEET for a dark gothic pixel-art dungeon crawler: 8 separate square skill icons laid out in a strict grid of 2 rows x 4 columns (equal square cells); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a 24 x 24 pixel canvas and upscaled with nearest-neighbour: big crisp square pixels of one size, 3-4 tones per material.\nEvery icon is a perfect SQUARE TILE of the same size: a thin dark BLOOD-RED iron FRAME around the edge (2 pixels thick, crimson on the top and left, near-black red on the bottom and right, a tiny rivet in each corner), inside it a very dark oxblood-black field with a faint dim glow of the accent colour behind the subject, and ONE bold simple pictogram of a monster attack filling the field, bright and readable. The pictograms:\n\nThe 8 objects, row by row, left to right:\nRow 1: (1) a red-eyed skull with dark red drops around it; (2) a rusty sword cutting diagonally with a pale slash arc; (3) a huge axe sweeping a wide pale arc; (4) a rusty spear thrusting to the right.\nRow 2: (5) a chain with a hook flying to the right; (6) a heavy fist smashing down with an impact burst; (7) three dark red arrows pointing upward (a power-up); (8) a round flask of red liquid.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  2,
+  4
+ ],
+ "ids": [
+  "enemy_frenzy",
+  "enemy_swing_light",
+  "enemy_swing_heavy",
+  "enemy_thrust",
+  "enemy_throw",
+  "enemy_slam",
+  "enemy_buff",
+  "enemy_use_item"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 0,
+   "outline": false,
+   "fit": [
+    24,
+    24
+   ],
+   "square": true,
+   "frame": true
+  },
+  "per": {},
+  "size": [
+   24,
+   24
+  ]
+ }
+}

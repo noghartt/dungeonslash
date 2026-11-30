@@ -1,0 +1,120 @@
+{
+ "id": "i2a",
+ "class": "icons",
+ "family": "item",
+ "date": "2026-11-30",
+ "worker": "icons-ui",
+ "tool": "Codex CLI `codex exec` with the built-in image generation tool (gpt-image-2, ChatGPT plan, no fal cost)",
+ "model": "gpt-image-2",
+ "endpoint": null,
+ "request_id": "01a22d3c-a650-7dd0-bb56-7ee743522b5d",
+ "cost_usd": 0,
+ "refs": [
+  "the approved first item sheet (manifest pilot1: its sheet.png, our own image)"
+ ],
+ "prompt": "$imagegen\n\nUse the built-in image generation tool (gpt-image) to create ONE image and save it in this working directory as sheet.png (landscape 1536x1024). Do not edit any other files and do not post-process the image with code. When done, print the exact prompt you used.\n\nAttached reference (our own image): icon-style.png = an approved sheet of this game's icons. MATCH ITS STYLE EXACTLY: the same chunky pixel size, the same near-black outline, the same shading, materials and palette, the same flat green background with nothing behind the icons. Do not copy its objects.\n\nThe image: an INVENTORY ICON SHEET for a dark gothic pixel-art dungeon crawler: 15 separate item icons laid out in a strict grid of 2 rows x 8 columns (equal tall cells, every object upright and about twice as tall as wide); each icon centred in its own cell and filling about 80 percent of it, wide flat green gaps between icons; icons never touch or overlap each other; the last 1 cell of the last row stays empty green. Every icon is LOW-RESOLUTION PIXEL ART as if drawn on a small canvas of 24 pixels per inventory cell and upscaled with nearest-neighbour: big crisp square pixels of one size, a 1-pixel near-black outline around each object, 3-4 tones per material.\n\nThe 15 objects, row by row, left to right:\nRow 1: (1) a short woodsman HATCHET, head up, wooden handle down; (2) a thin needle-like STILETTO dagger, point up, small crossguard; (3) a curved black obsidian RITUAL DAGGER with a carved bone hilt, point up; (4) a brass HOLY CENSER hanging from a chain, thin smoke wisps, glowing coals inside; (5) a burning TORCH: wooden stick with pitch-soaked rags and an orange flame at the top; (6) a shuttered iron LANTERN with a warm glowing glass pane and a ring handle on top; (7) a pair of brown LEATHER GLOVES, one overlapping the other, fingers up; (8) a small dark leather POUCH with a gold cross clasp and a strap, tall shape.\nRow 2: (9) a lacquered dark red cylindrical SCROLL CASE tube with brass caps, standing upright; (10) a medical SPLINT: two wooden slats bound with linen straps, upright; (11) a BUNDLE of three unlit torches tied with twine, upright; (12) a dented SILVER CHALICE goblet; (13) a squat grey-green stone IDOL figure with many mouths and two glowing red eyes; (14) a prosthetic HOOK HAND: a sharpened iron hook on a leather wrist cup with straps, hook up; (15) a stack of crumpled parchment PAGES covered with scribbled eyes, tall shape.\n\nDark gothic horror dark-fantasy PIXEL ART, grim and macabre, original designs. Restrained palette: slate and indigo iron, cold steel, bone and tallow, rust-brown leather and wood, old brass and dull gold, deep crimson, cold frost blue, eldritch violet, sickly green only for poison and rot. Every object must read clearly on a very dark slate inventory cell: keep mid and light tones on every object, a clear light side (warm light from the upper left) and a dark side, one or two bright highlight pixels. Bold simple readable silhouettes, no tiny noisy detail, no anti-aliasing, no soft gradients, no glow halo around objects, no cast shadows, no floor.\nNo text, no numbers, no letters, no labels, no UI frames, no panels or boxes behind the icons, no cell borders, no watermark.\nBackground: perfectly flat pure chroma green (#00FF00) everywhere between and around the icons, no shadows, no gradient, no vignette, and no green anywhere on the objects.\n",
+ "grid": [
+  2,
+  8
+ ],
+ "ids": [
+  "hatchet",
+  "stiletto",
+  "ritual_dagger",
+  "holy_censer",
+  "torch",
+  "lantern",
+  "leather_gloves",
+  "reliquary_pouch",
+  "scroll_case",
+  "splint",
+  "torch_bundle",
+  "silver_chalice",
+  "cursed_idol",
+  "hook_hand",
+  "madmans_notes"
+ ],
+ "cleanup": {
+  "cmd": "python scripts/assets/pack_icons.py build SPEC --out 1X && python scripts/assets/pack_icons.py pack --src 1X",
+  "process": "chroma-key + despill, objects cut by the measured grid, fitted into (w*24) x (h*24) minus a 2 px margin (the rarity glow lives there), box reduce in linear light + unsharp, grade (pinkish steel -> cold steel, red-brown leather -> rust, orange tan -> bone), nearest palette-v2 colour in Oklab, despeckle, 1 px ink outline",
+  "opts": {
+   "margin": 2
+  },
+  "per": {
+   "hatchet": {
+    "steel_hue": 65
+   },
+   "stiletto": {
+    "steel_hue": 65
+   },
+   "silver_chalice": {
+    "steel_hue": 65
+   },
+   "hook_hand": {
+    "steel_hue": 65
+   }
+  },
+  "sizes": {
+   "hatchet": [
+    24,
+    48
+   ],
+   "stiletto": [
+    24,
+    48
+   ],
+   "ritual_dagger": [
+    24,
+    48
+   ],
+   "holy_censer": [
+    24,
+    48
+   ],
+   "torch": [
+    24,
+    48
+   ],
+   "lantern": [
+    24,
+    48
+   ],
+   "leather_gloves": [
+    24,
+    48
+   ],
+   "reliquary_pouch": [
+    24,
+    48
+   ],
+   "scroll_case": [
+    24,
+    48
+   ],
+   "splint": [
+    24,
+    48
+   ],
+   "torch_bundle": [
+    24,
+    48
+   ],
+   "silver_chalice": [
+    24,
+    48
+   ],
+   "cursed_idol": [
+    24,
+    48
+   ],
+   "hook_hand": [
+    24,
+    48
+   ],
+   "madmans_notes": [
+    24,
+    48
+   ]
+  }
+ }
+}

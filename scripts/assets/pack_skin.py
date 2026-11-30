@@ -279,7 +279,7 @@ def build(args):
     frames['panel-stone'] = nine(frames_src['panel-stone'], 42, 8, speckle(night(1), night(2), stone(1), 11, 0.025, 0.02), band=7, gain=1.1)
     frames['panel-bone'] = nine(frames_src['panel-bone'], 46, 9, speckle(stone(1), night(1), stone(0), 13, 0.035, 0.03), band=6, ramps=BONE_PLAN)
     parch = reduce(frames_src['panel-parchment'], 48, 48, tan=0.9, ramps=PARCH_PLAN)
-    pf = speckle(col('bone', 5), col('bone', 6), col('bone', 4), 17, 0.05, 0.04)
+    pf = speckle(col('bone', 5), col('bone', 5), col('bone', 4), 17, 0, 0.035)
     for y in range(5, 43):
         for x in range(5, 43):
             parch[y, x] = rgba(pf(x - 6, y - 6))
