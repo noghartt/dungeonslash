@@ -167,7 +167,8 @@ function build(base: PixelBuffer, mask: PixelBuffer, def: V2SceneDef): Built | s
     g.hline(x - 1, x + 1, y, INK);
   };
 
-  const render = (t: number, hover: BuildingId | null = null): PixelBuffer => {
+  const render = (time: number, hover: BuildingId | null = null): PixelBuffer => {
+    const t = Number.isFinite(time) ? Math.max(0, time) : 0;
     const g = out;
     g.data.set(base.data);
     // cloud shadow over the sky and the moon

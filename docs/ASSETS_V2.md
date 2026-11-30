@@ -18,7 +18,8 @@ assets/v2/                      shipped, committed, small (true 1x pixel art on 
     props/<propId>.png (+ .emit.png)   sheet (frames in a row), legacy PROP_IDS override legacy props
   viewmodels/<id>/              hero first-person layers, see §2.3 (ids: lantern, longsword, …)
   fx/<id>/                      effect sheets, see §2.4
-  backdrops/<id>.png            vistas / skies / mattes seen through openings, title and village scenes
+  backdrops/<id>.png            vistas / skies / mattes seen through openings
+  scenes/<id>/                  full-screen painted scenes, see §2.5 (title, village, map, loading, interiors)
 scripts/assets/                 the pipeline (tools, manifests, packer)
   manifests/<class>/<id>.json   how each asset was made: prompts, refs, model, seed, cleanup params (§3)
 local/assets-v2/                NOT committed (main checkout): raw downloads, videos, frames, spend ledger
@@ -115,6 +116,25 @@ ember `#e8462a #ff7a36 #ffb35c`, crimson `#9e0f24 #d4182e #ff3a44`). `scripts/as
   overlays: border vignettes, Death's Door frame, low-HP pulse). `blend`: `normal` or `add` (glows, fire, holy).
 * Effects can also be code (the runtime's v2 FX layer: glow sprites, god rays, light pools, border pulses) — the
   pack is for what reads better drawn (blood bursts, gore chunks, sparks, smoke, spell bursts).
+
+### 2.5 Scenes (`scenes/<id>/scene.json`)
+
+The screens that are not first-person dungeon art: the animated **title**, the **village** hub, the level **map**'s
+desk and vellum, the **loading** niche, the shop **interiors**. Contract, table of scenes and how to make one:
+`assets/v2/scenes/README.md`; packer `scripts/assets/pack_scenes.py`; manifests `scripts/assets/manifests/scenes/`.
+
+```json
+{ "id": "title", "images": { "base": "base.png", "zones": "zones.png" },
+  "loop": { "files": ["loop-0.png"], "frames": 36, "perFile": 6, "fps": 6, "frameW": 640, "frameH": 360 },
+  "marks": { "rose": [[483, 126, 29, 29]] }, "colors": { "sky": "#7e121a" } }
+```
+
+* `images`: named stills at the size their screen is built for (640×360; interiors 320×180; the map's vellum
+  624×220; the loading niche 240×204). `loop`: delta frames over the still (transparent = the still shows), rows of
+  `perFile` frames per sheet, bounded like every clip. `marks`: named point / rect lists where the code animates the
+  still. `colors`: the colours of the zone and building masks (`zones.png`, `ids.png`).
+* Screen-space art carries its own night — except the map's desk / vellum and the loading niche, which are painted
+  evenly lit because their scenes relight them with their own candles.
 
 ## 3. Pipeline
 
@@ -242,3 +262,12 @@ found (`problems`: a file skipped or patched, and why). A unit test fails on any
   Screen-space sheets (`"space": "screen"`, 640×360 or centred by anchor) take a role by id or by `screen:<role>`
   in `replaces`: `vignette`, `darkness` (light ≤ 25), `madness` (stress ≥ 100 or afflicted), `low_hp` (< 35 % HP),
   `deaths_door`, `hurt`, `heal`.
+* **Scenes** (`src/render/v2/scenes.ts`; drawn by `src/render/env/v2`, the map scene and the loading scene). Their
+  stills come with the boot (two asynchronous steps of the boot job: the loading niche first, then everything else
+  in one batch) or, after a later switch to v2, when a screen first asks; a screen whose still is missing,
+  undecoded or of another size is the procedural one — as a whole (the village never shows a painted street under
+  procedural hit boxes: without `base.png`, `ids.png` and all eight building colours it is legacy). The title's
+  loop is fetched after its still, sheet by sheet, into storage of its own (sparse delta frames, not the shared
+  image store), starts on its first frame — which is the still — and is freed under the legacy set. Motion that is
+  not in the loop is code working ON the palette (a pixel steps along its own ramp, rows of the painting shift by
+  whole pixels): `src/render/env/v2/fx.ts`. Gallery: `gallery.html#v2`, entries `scene_*`.

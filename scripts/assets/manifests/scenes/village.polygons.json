@@ -1,5 +1,5 @@
 {
- "note": "Building silhouettes of scenes/village/base.png, drawn by eye on a 10 px grid (640x360). Generous toward the sky: `sky` (flood from the top edge through dark sky colours) is subtracted, so the mask follows the painted silhouette. Painted back to front in `order` (front wins).",
+ "note": "Building silhouettes of scenes/village/base.png, drawn by eye on a 10 px grid (640x360). Generous toward the sky: `sky` (flood from the top edge through dark sky colours) is subtracted, so the mask follows the painted silhouette. Painted back to front in `order` (front wins). The low wing with two lit windows between the scriptorium's tower and the brick chimney is the smithy's (its upper storey): the hub's hotspot of a building must hit that building where a pointer lands on it.",
  "order": [
   "chapel",
   "scriptorium",
@@ -143,14 +143,6 @@
      ],
      [
       445,
-      137
-     ],
-     [
-      467,
-      137
-     ],
-     [
-      467,
       182
      ]
     ]
@@ -380,8 +372,16 @@
       180
      ],
      [
-      463,
+      445,
       180
+     ],
+     [
+      445,
+      137
+     ],
+     [
+      463,
+      137
      ],
      [
       463,

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BUILDINGS, VIEW_H, VIEW_W } from '../../../data/ids';
 import { PixelBuffer, isOnPalette } from '../../pixel';
-import { getVillageArt, getVillageLayout, setVillageArt, type VillageArtAdapter } from './index';
+import { VillageScene, getVillageArt, getVillageLayout, setVillageArt, villageArtVersion, type VillageArtAdapter } from './index';
 
 describe('render/scenes/village Gravenhold adapter', () => {
   afterEach(() => {
@@ -71,5 +71,43 @@ describe('render/scenes/village Gravenhold adapter', () => {
 
     setVillageArt(null);
     expect(getVillageArt().hit(5, 5)).toBeNull();
+  });
+  it('tells the components when the layout under the adapter changes (assets v2: the painted street arrives, the art set is switched)', () => {
+    const original = getVillageArt();
+    let rects = original.rects;
+    let draws = 0;
+    const art: VillageArtAdapter = {
+      get rects() {
+        return rects;
+      },
+      hit: original.hit,
+      draw: () => void draws++,
+    };
+    const scene = new VillageScene({ getArt: () => art, getHovered: () => null });
+    scene.enter({ width: VIEW_W, height: VIEW_H } as never);
+    const had = (globalThis as { ImageData?: unknown }).ImageData;
+    (globalThis as { ImageData?: unknown }).ImageData = class {
+      constructor(
+        readonly data: Uint8ClampedArray,
+        readonly width: number,
+        readonly height: number,
+      ) {}
+    };
+    try {
+      const ctx = { putImageData: () => undefined } as unknown as CanvasRenderingContext2D;
+      const v0 = villageArtVersion.value;
+      scene.render(ctx);
+      scene.render(ctx);
+      expect(villageArtVersion.value).toBe(v0); // the layout it started with is no change
+      expect(draws).toBe(1); // (and a frame is drawn once per step)
+      rects = { ...rects };
+      scene.render(ctx);
+      expect(villageArtVersion.value).toBe(v0 + 1);
+      expect(draws).toBe(2); // the new art is drawn at once, not at the next step
+      scene.render(ctx);
+      expect(villageArtVersion.value).toBe(v0 + 1);
+    } finally {
+      (globalThis as { ImageData?: unknown }).ImageData = had;
+    }
   });
 });

@@ -69,7 +69,8 @@ const interiorOut = new Map<string, PixelBuffer>();
  * light breathes, dust hangs in the lamplight. Undefined: the procedural interior. The buffer is reused per
  * building.
  */
-export function interiorV2(id: BuildingId, t: number, w: number, h: number): PixelBuffer | undefined {
+export function interiorV2(id: BuildingId, time: number, w: number, h: number): PixelBuffer | undefined {
+  const t = Number.isFinite(time) ? Math.max(0, time) : 0;
   requestV2Scenes();
   const base = v2SceneImage('interiors', id, w, h);
   if (!base) return undefined;

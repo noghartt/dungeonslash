@@ -180,6 +180,11 @@ export function v2SceneSet(): V2SceneSet {
       const raw = import.meta.glob<string>('/assets/v2/scenes/*/scene.json', { eager: true, query: '?raw', import: 'default' });
       const images = v2Pack().images;
       found = buildScenes(raw, (p) => images.has(p));
+      // what is wrong with a scene file shows where every other problem of the pack does (`__ds.art().problems`)
+      for (const line of found.problems) {
+        const at = line.indexOf(': ');
+        rejectV2Sheet(at < 0 ? line : line.slice(0, at), at < 0 ? 'problem' : line.slice(at + 2));
+      }
     } catch {
       found = EMPTY;
     }

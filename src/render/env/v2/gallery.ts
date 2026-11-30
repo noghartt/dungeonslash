@@ -73,7 +73,7 @@ if (village) {
     scale: 1,
     animated: true,
     label: 'village hover: every building in turn, gold rim and brighter windows',
-    draw: (ctx, t) => putBuffer(ctx, village.render(t, village.buildings[Math.floor(t / 900) % village.buildings.length]!.id)),
+    draw: (ctx, t) => putBuffer(ctx, village.render(t, village.buildings[Math.floor((Number.isFinite(t) ? Math.max(0, t) : 0) / 900) % village.buildings.length]!.id)),
   });
   add({
     id: 'scene_village_hit',
