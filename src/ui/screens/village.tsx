@@ -10,7 +10,7 @@ import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { game, navigate } from '../../app/game';
 import type { ScreenProps } from '../../app/router';
-import { settings } from '../../app/settings';
+import { artSetInUse, settings } from '../../app/settings';
 import { state as stateSignal } from '../../app/store';
 import { isAction } from '../../app/input/bindings';
 import { uiSound } from '../../app/ui-sound';
@@ -272,7 +272,7 @@ export function VillageScreen(_props: ScreenProps) {
 
       {/* HUD overlay */}
       <div class="ds-village__hud">
-        {h && <HeroSummary hero={h} village={s.village} gore={settings.value.gore} permadeath={s.mode === 'permadeath'} />}
+        {h && <HeroSummary hero={h} village={s.village} gore={settings.value.gore} permadeath={s.mode === 'permadeath'} skyline={artSetInUse.value === 'v2'} />}
 
         <nav class="ds-village__nav" data-testid="nav">
           <Button testid="nav-character" size="small" title={`Character sheet, gear, body & tactics${hintSuffix('character')}`} onClick={() => navigate('character')}>

@@ -15,8 +15,8 @@
 
 import { BAYER4 } from '../../pixel/dither';
 import { AMBIENT_ACTOR_FLOOR, type RGB } from '../../pixel/light';
-import { PAL, PALETTE_U32, quantizeKey, quantizeLut } from '../../pixel/palette';
-import { RELIGHT_BINS, RELIGHT_CLASSES, RELIGHT_MAX, paletteIndexLut, relightTable } from '../../pixel/relight';
+import { PAL, PALETTE_U32, RAMP_NAMES, quantizeKey, quantizeLut } from '../../pixel/palette';
+import { BLOOD_LIT_MAX, RELIGHT_BINS, RELIGHT_CHAIN, RELIGHT_CLASSES, RELIGHT_MAX, paletteIndexLut, relightTable } from '../../pixel/relight';
 import type { FpView } from './camera';
 import { FP_PALETTE_SIZE, buildFogTable, fogColorUnder, type FpFog, type FpFogTable } from './fog';
 import type { FpGBuffer } from './gbuffer';
@@ -30,10 +30,12 @@ export interface FpComposeScratch {
   relight: Uint8Array | undefined;
   /** `bakedBins()` */
   baked: Uint8Array | undefined;
+  /** `paintedRelightTable()` */
+  painted: Uint8Array | undefined;
 }
 
 export function createComposeScratch(w: number): FpComposeScratch {
-  return { fog: undefined, thresholds: new Float32Array(16), colLen: new Float32Array(w), relight: undefined, baked: undefined };
+  return { fog: undefined, thresholds: new Float32Array(16), colLen: new Float32Array(w), relight: undefined, baked: undefined, painted: undefined };
 }
 
 const luma = (c: number): number => (c & 255) * 0.3 + ((c >>> 8) & 255) * 0.59 + ((c >>> 16) & 255) * 0.11;
@@ -165,6 +167,62 @@ export function bakedBins(): Uint8Array {
   return out;
 }
 
+/**
+ * PAINTED FIGURES KEEP THEIR VALUE PLAN (assets v2, ADR 0036: the actors, `baked` grade ≥ 2). The plain relight
+ * multiplies a pixel's luminance by the light and takes the nearest step of its ramp: on a large painted figure
+ * that merges neighbouring steps (bone 5 and 6 land on one step, the darks sink together) and the figure reads as
+ * a flat sepia; and a strongly coloured light (the Cathedral's blood red) recolours every material onto its own
+ * ramp, so a cultist's skin, rope and blade turn the robe's red. For these pixels instead:
+ *
+ *   value   every step of a ramp moves by the SAME number of steps — as many as the ramp's middle step moves under
+ *           that light — so the painted folds stay apart until they reach the ramp's floor (and sink into the
+ *           cold dark there, as always) or its top;
+ *   hue     the light's class never recolours the figure (no tint, no moon-cooling, no fire-lit-stone hop): it
+ *           stays the painter's materials, lit lighter or darker. Coloured light still colours the room and
+ *           everything procedural; the figure's own glow and the engine's gore carry the colour on it.
+ *
+ * [p · BINS + bin] → palette index. Accents walk the ramp they continue (RELIGHT_CHAIN); lit blood stops at
+ * BLOOD_LIT_MAX as everywhere.
+ */
+export function paintedRelightTable(): Uint8Array {
+  const idx = paletteIndexLut();
+  const out = new Uint8Array(PALETTE_U32.length * RELIGHT_BINS);
+  const nearest = (ramp: readonly number[], target: number, from = 0, to = ramp.length - 1): number => {
+    let best = from;
+    let bestD = Infinity;
+    for (let i = from; i <= to; i++) {
+      const d = Math.abs(luma(ramp[i]!) - target);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+  const stone = PAL.stone;
+  for (const name of RAMP_NAMES) {
+    const own = PAL[name];
+    const chain = RELIGHT_CHAIN[name] ?? own;
+    const top = name === 'blood' ? BLOOD_LIT_MAX : chain.length - 1;
+    const mid = Math.floor(chain.length / 2);
+    for (const c of own) {
+      const p = idx[quantizeKey(c)]!;
+      const step = chain.indexOf(c);
+      for (let bin = 0; bin < RELIGHT_BINS; bin++) {
+        const l = ((bin + 0.5) / RELIGHT_BINS) * RELIGHT_MAX;
+        const shift = nearest(chain, luma(chain[mid]!) * l) - mid;
+        const to = step + shift;
+        let lit: number;
+        if (to < 0) lit = name === 'stone' ? stone[0]! : stone[nearest(stone, luma(c) * l, 0, 5)]!;
+        // (a step above BLOOD_LIT_MAX is only ever painted emissive; lit, nothing climbs past it)
+        else lit = chain[Math.min(top, to)]!;
+        out[p * RELIGHT_BINS + bin] = idx[quantizeKey(lit)]!;
+      }
+    }
+  }
+  return out;
+}
+
 export interface FpComposeOptions {
   /** light floor for actor pixels (default AMBIENT_ACTOR_FLOOR); null = none */
   actorFloor?: RGB | null;
@@ -222,6 +280,7 @@ export function composeFrame(
   // relight tables (all read through locals: no module bindings inside the loop)
   const rel = (scratch.relight ??= relightIndexTable());
   const soft = (scratch.baked ??= bakedBins());
+  const painted = (scratch.painted ??= paintedRelightTable());
   const idx = paletteIndexLut();
   const qlut = quantizeLut();
   const pal = PALETTE_U32;
@@ -302,8 +361,11 @@ export function composeFrame(
             mbin = bin;
             mcls = cls;
           }
-          // a pre-lit (v2) pixel: the level eased toward 1 by its grade (see bakedBins); grade 0 is the identity
-          p = rel[(p * BINS + (flags > 1 ? soft[((flags >> 1) & 3) * BINS + mbin]! : mbin)) * CLS + mcls]!;
+          // a pre-lit (v2) pixel: the level eased toward 1 by its grade (see bakedBins); grade 0 is the identity.
+          // A painted figure (grade ≥ 2: the v2 actors) keeps its value plan and its materials (paintedRelightTable)
+          const grade = (flags >> 1) & 3;
+          if (grade >= 2) p = painted[p * BINS + soft[grade * BINS + mbin]!]!;
+          else p = rel[(p * BINS + (grade > 0 ? soft[grade * BINS + mbin]! : mbin)) * CLS + mcls]!;
         } else {
           let r = (c & 255) * lr;
           let gg = ((c >>> 8) & 255) * lg;

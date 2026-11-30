@@ -24,9 +24,15 @@ export interface HeroSummaryProps {
   gore?: GoreLevel;
   /** post-MVP permadeath (ADR 0028): a skull by the name says the dead stay dead. */
   permadeath?: boolean;
+  /**
+   * assets v2 (ADR 0036): the painted village's skyline (the gate turret, the chapel spire) rises into the top-left
+   * corner the panel fills. Its compact self stays in the sky left of the spire and above the turret — portrait,
+   * name, gold and the three bars — and the chips and the company line sit on the wet street above the dock.
+   */
+  skyline?: boolean;
 }
 
-export function HeroSummary({ hero, village, gore = 'full', permadeath = false }: HeroSummaryProps) {
+export function HeroSummary({ hero, village, gore = 'full', permadeath = false, skyline = false }: HeroSummaryProps) {
   const origin = getOrigin(hero.origin);
   const computed = computeStats(hero);
   const maxHp = Math.max(1, computed.stats.maxHp);
@@ -46,8 +52,7 @@ export function HeroSummary({ hero, village, gore = 'full', permadeath = false }
   useIconsVersion(); // the portrait's frame is the art set's (assets v2): asked for again when the art changes
   const portrait = heroPortraitCanvas(look, { size: 48, frame: true });
 
-  return (
-    <Panel variant="dark" class="ds-village-hero" testid="village-hero-panel">
+  const top = (
       <div class="ds-village-hero__top">
         <button
           type="button"
@@ -111,6 +116,8 @@ export function HeroSummary({ hero, village, gore = 'full', permadeath = false }
           </div>
         </div>
       </div>
+  );
+  const foot = (
       <div class="ds-village-hero__foot">
         <span
           class={`ds-village-chip ${untreatedCount > 0 || hero.body.deathsDoor ? 'ds-village-chip--danger' : woundsCount > 0 ? 'ds-village-chip--warn' : ''}`}
@@ -166,6 +173,24 @@ export function HeroSummary({ hero, village, gore = 'full', permadeath = false }
           </Tooltip>
         ))}
       </div>
+  );
+  if (skyline) {
+    return (
+      <>
+        <Panel variant="dark" class="ds-village-hero ds-village-hero--skyline" testid="village-hero-panel">
+          {top}
+        </Panel>
+        <div class="ds-village-hero-street" data-testid="village-hero-street">
+          {foot}
+          <CompanyStrip />
+        </div>
+      </>
+    );
+  }
+  return (
+    <Panel variant="dark" class="ds-village-hero" testid="village-hero-panel">
+      {top}
+      {foot}
       <CompanyStrip />
     </Panel>
   );

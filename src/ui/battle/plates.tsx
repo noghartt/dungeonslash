@@ -10,6 +10,7 @@ import { STAGE, battle, isStaged, platePosition, slotX, standing } from '../../r
 import type { BattleView, ViewCombatant, ViewStatus } from '../../render/scenes/battle';
 import { phasesAt } from '../../sim/combat';
 import type { Intent } from '../../sim/types';
+import { artSetInUse } from '../../app/settings';
 import { Icon, RichText, Term } from '../base';
 import { glossaryEntry, statusTermId } from '../../data/glossary';
 import { Tip } from './tip';
@@ -153,7 +154,23 @@ function Plate({ c, view, x, height }: { c: ViewCombatant; view: BattleView; x: 
   );
 }
 
-function BossPlate({ c, view }: { c: ViewCombatant; view: BattleView }) {
+/**
+ * The lowest screen row the boss plate reaches under the top strip (its head, bar and pips; y 19..~57). A boss
+ * whose head stands higher than this has its face under the plate.
+ */
+const BOSS_PLATE_BOTTOM = 62;
+
+/**
+ * assets v2 (ADR 0036): the painted bosses stand at their native height (the Tidebound Abbess's eyes are at
+ * y 18..62), so under the v2 set a boss whose head reaches into the plate's band gets the plate at the foot of the
+ * view, standing on the deck, instead of over its face. The legacy set keeps the plate where it always was.
+ */
+export function bossPlateLow(artSet: 'legacy' | 'v2', height: number | undefined): boolean {
+  return artSet === 'v2' && height !== undefined && STAGE.floorY - height < BOSS_PLATE_BOTTOM;
+}
+
+function BossPlate({ c, view, height }: { c: ViewCombatant; view: BattleView; height: number | undefined }) {
+  const low = bossPlateLow(artSetInUse.value, height);
   const def = c.defId ? findEnemy(c.defId) : undefined;
   // where the next forms wait: the phases a boss of THIS level has (a boss that returns deeper brings more, ADR 0029)
   const phases = phasesAt(def, c.level);
@@ -161,7 +178,7 @@ function BossPlate({ c, view }: { c: ViewCombatant; view: BattleView }) {
   const phase = c.phase !== undefined && c.phase >= 0 ? phases[c.phase] : undefined;
   return (
     <Tip title={phase?.name ?? cap(c.name)} content={<PlateTip c={c} view={view} />}>
-      <div class="bt-boss" data-testid={`battle-enemy-${c.id}`} data-hp={Math.max(0, c.hp)} data-max={c.maxHp} data-rank={c.rank} data-def={c.defId} data-phase={c.phase ?? -1} data-marks={marks.join(',')}>
+      <div class={low ? 'bt-boss bt-boss--low' : 'bt-boss'} data-testid={`battle-enemy-${c.id}`} data-hp={Math.max(0, c.hp)} data-max={c.maxHp} data-rank={c.rank} data-def={c.defId} data-phase={c.phase ?? -1} data-marks={marks.join(',')}>
         <div class="bt-plate__head">
           <span class="bt-boss__name">{phase?.name ?? cap(c.name)}</span>
           <span class="bt-plate__hpnum">
@@ -189,7 +206,7 @@ export function Plates({ view }: { view: BattleView }) {
     <>
       {others.map((c) =>
         c.tier === 'boss' ? (
-          <BossPlate key={c.id} c={c} view={view} />
+          <BossPlate key={c.id} c={c} view={view} height={heights[c.id]} />
         ) : (
           <Plate key={c.id} c={c} view={view} x={slotX(c, heroSide)} height={Math.min(heights[c.id] ?? 90, STAGE.floorY - 80)} />
         ),
