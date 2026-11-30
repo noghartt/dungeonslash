@@ -60,7 +60,7 @@ a lit far plane, dark near frame (edge / centre < 1).
 | Frame | median L\* | < L\* 4 | < L\* 10 | p95 L\* | bands % (<10, 10-20, 20-35, 35-55, >55) | edge / centre | colours used | colours for 95 % | k (dE<4) | busiest-25 % share | calm tiles | orphan px % |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 01 vista | 15.1 | 0.0 % | 35.5 % | 44.1 | 35 / 28 / 27 / 8 / 2 | 0.70 | 51 | 19 | 16 | 0.63 | 0.14 | 0.53 |
-| 02 hall | 12.8 | 0.0 % | 8.0 % | 57.0 | 8 / 53 / 20 / 10 / 8 | 0.26 | 36 | 15 | 12 | 0.59 | 0.09 | 0.00 |
+| 02 hall | 15.7 | 0.0 % | 12.6 % | 67.8 | 13 / 44 / 21 / 14 / 8 | 0.31 | 59 | 21 | 16 | 0.60 | 0.09 | 0.00 |
 | 03 explore | 15.7 | 3.7 % | 24.8 % | 42.5 | 25 / 43 / 26 / 3 / 3 | 0.85 | 64 | 24 | 16 | 0.52 | 0.04 | 0.00 |
 | 04 battle (stage) | 15.1 | 0.3 % | 41.5 % | 44.1 | 41 / 30 / 19 / 7 / 3 | 0.63 | 59 | 24 | 16 | 0.61 | 0.20 | 0.05 |
 | 05 boss | 12.8 | 0.1 % | 8.4 % | 43.1 | 8 / 59 / 24 / 7 / 1 | 0.50 | 63 | 20 | 12 | 0.61 | 0.14 | 0.01 |
@@ -101,8 +101,9 @@ references sit at median L\* 10–45 with k = 12–32 for the strongest ones; ou
 ### 2 · Great hall — The Sunken Nave
 * **Scene.** The Drowned Abbey's nave flooded to the pier bases, the vault fallen over two bays. A colossal saint
   (built of drums, halo bitten, one arm gone) stands before the east window and holds out a hand on which the
-  Abbess stands with her red lamp: the only red, and the scale. A great bell lies half sunk in the near water, lit
-  warm by the hero's own lantern; small bells hang from the vault.
+  Abbess stands with her red lamp: the only red, and the scale. Near left, the hero's gloved hand holds up the
+  bell-lantern (the same view model as in the gallery); its light falls on the glove and on the broken pier beside
+  him. Small bells hang from the vault.
 * **References.** ref-14 (teal ramp, lit fog behind, mirror water in dashes, one red), ref-10 (colossal thing +
   tiny figure, light from above).
 * **Technique.** `nave.py` (arcade wall with pointed openings, round piers with shafts, pointed vault with ribs,
@@ -111,10 +112,12 @@ references sit at median L\* 10–45 with k = 12–32 for the strongest ones; ou
   are marched as shafts. Water = second trace along reflected rays, jittered per row. No dither at all.
 * **Critique passes.** (1) wide lens made a corridor and a blob of a statue → longer lens, piers as frame, the hole
   further east. (2) a hard diagonal edge of light across the saint, black sides → window beams, softer shafts, more
-  ambient, rim on the saint. (3) the fallen bell read as a bottle → upright, tilted, crown loop and bands; lamp
-  reflection; weed on the water.
-* **Falls short.** The saint's lit shoulder and stump confuse its silhouette; shafts are soft glows, not the crisp
-  fans of ref-10; the pews are unreadable; the near right arcade is a large calm dark area.
+  ambient, rim on the saint. (3) a fallen bell in the near water read as a bottle → reshaped; lamp reflection; weed
+  on the water. (4, coordinator's note) the bell still read as a murky green-orange blob → dropped; in its place the
+  lantern view model in a gloved hand and a broken pier of pale coursed stone that takes its light (a shadowed point
+  light at the lantern's place in the world); the saint held back as one dark shape with a pearl rim from the window.
+* **Falls short.** The saint is now a flat dark shape with a rim and little inner modelling; the near pier reads
+  as a wall because its curve is too broad for the frame; shafts are soft glows, not the crisp fans of ref-10; the pews are unreadable; the near right arcade is a large calm dark area.
 
 ### 3 · First-person exploration — The Gallery of Loculi
 * **Scene.** A barrel-vaulted catacomb whose bays are stacked with skulls and courses of femur ends, tallow candles
