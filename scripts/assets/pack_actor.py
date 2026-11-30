@@ -50,6 +50,14 @@ Additive options (expansion phase; every default unchanged):
           home in the remaining frames
       {"synth": "seq", "seq": [["attack", 0], ["attack", 3], ...]}   a row made of other rows' frames (retimed,
           reused: a caster whose every skill is a spell plays its spell row as attack and cast)
+      {"synth": "shimmer", "src": ..., "frames": 6, "colors": [hex, ...], "speed": 1, "band": 2}
+          the figure holds still while its emissive pixels (a halo of fire, candle flames) lick upward
+    "fit": true                     frames smaller than the canvas (a portrait clip) are scaled up to it first
+    clip "ground": k                from pick k on, each frame is moved down until its lowest pixel sits on the foot
+                                    line (a body the video model laid down further back, floating above the floor)
+    clip "keyLoose": true           also key the yellow-green fringe a soft glow leaves on the green screen
+    clip "drop": [{"box": [...], "maxC", "minL", "maxL", "hue": [a, b], "maxBlue"}]   the tan / olive ring of a
+                                    spell orb's glow is background (pixels in the box meeting every test)
     clip "hidden": true            processed (a source for synth rows) but not written as a row of its own
     clip "grade": {...}            the clip's own colour grade instead of the pack's (a spell's tinted light on the robe)
 
@@ -145,10 +153,13 @@ def cmd_index(a):
     print(f'{len(files)} thumbs -> {a.out}')
 
 
-def key_green(rgb, min_blob=0):
-    """Binary mask (True = subject) of an RGB uint8 frame on a green screen, plus despilled colours."""
+def key_green(rgb, min_blob=0, loose=False):
+    """Binary mask (True = subject) of an RGB uint8 frame on a green screen, plus despilled colours. loose: also key
+    the yellow-green a soft glow (a spell orb's halo) leaves where it fades into the green screen."""
     r, g, b = (rgb[..., i].astype(int) for i in range(3))
     key = (g > r + 38) & (g > b + 38) & (g > 90)
+    if loose:
+        key |= (g >= r - 12) & (g > b + 30) & (g > 70)
     mask = ~key
     # 1 px erosion removes the green fringe the video codec smears into the silhouette edge
     m = Image.fromarray((mask * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))
@@ -166,8 +177,14 @@ def key_green(rgb, min_blob=0):
     return mask, out
 
 
+FIT = False   # pack "fit": true -- frames smaller than the canvas (a portrait clip) are scaled UP to fill it
+
+
 def load_frame(path, canvas):
     im = Image.open(path).convert('RGB')
+    if FIT and max(im.size) < canvas:
+        k = canvas / max(im.size)
+        im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     if im.size != (canvas, canvas):
         # keep aspect: the still and clips are square; anything else is letterboxed onto green
         im.thumbnail((canvas, canvas), Image.LANCZOS)
@@ -317,6 +334,25 @@ def warp(idx, emit, foot_y, fn):
     return o, e
 
 
+def drop_fringe(mask, rgb, lab, rules):
+    """The fringe a soft glow leaves on the green screen (the tan / olive ring round a spell orb) is background: in
+    each rule's box, the pixels meeting every test given (maxC / minL / maxL in Oklab, "hue": [a, b] degrees,
+    "maxBlue": the sRGB blue channel at most) leave the mask."""
+    mask = mask.copy()
+    for dr in rules:
+        x0, y0, x1, y1 = dr['box']
+        sub = lab[y0:y1, x0:x1]
+        hit = (np.hypot(sub[..., 1], sub[..., 2]) < dr.get('maxC', 9)) & (sub[..., 0] > dr.get('minL', 0.0)) \
+            & (sub[..., 0] < dr.get('maxL', 9))
+        if 'hue' in dr:
+            hdeg = np.degrees(np.arctan2(sub[..., 2], sub[..., 1])) % 360
+            hit &= (hdeg >= dr['hue'][0]) & (hdeg <= dr['hue'][1])
+        if 'maxBlue' in dr:
+            hit &= rgb[y0:y1, x0:x1, 2] <= dr['maxBlue']
+        mask[y0:y1, x0:x1] &= ~hit
+    return mask
+
+
 def synth_rows(P, reduced, grid, k_rank, fig_px, pal, lab_full, hexes):
     """Rows of the manifest made in code ("synth": breath / flinch / seq), then every row in sheet order with the
     hidden source rows dropped. k_rank = this rank's figure height / rank 1's (amplitudes are rank-1 px)."""
@@ -377,6 +413,18 @@ def synth_rows(P, reduced, grid, k_rank, fig_px, pal, lab_full, hexes):
                     rim = op & ~(Pd[:-2, 1:-1] & Pd[1:-1, :-2])
                     i2 = i2.copy()
                     i2[rim & (e2 < 0)] = flash
+                rows.append((i2, e2))
+        elif kind == 'shimmer':
+            # the figure holds still while its glowing pixels (a halo of fire, candle flames) lick upward: bands over
+            # the given colours that rise one pixel a frame
+            cols = [hexes.index(h.lower()) for h in spec.get('colors', ['ff7a36', 'ffb35c', 'fff0a8', 'ffb35c'])]
+            for f in range(n):
+                i2, e2 = idx0.copy(), em0.copy()
+                ys, xs = np.nonzero(e2 >= 0)
+                t = (ys + f * spec.get('speed', 1) + (xs * 7) % 5) // spec.get('band', 2)
+                v = np.array(cols)[t % len(cols)]
+                i2[ys, xs] = v
+                e2[ys, xs] = v
                 rows.append((i2, e2))
         else:
             raise SystemExit(f'unknown synth "{kind}" for clip {name}')
@@ -476,6 +524,8 @@ def cmd_pack(a):
     cid = man['id']
     root = P['root'] if os.path.isabs(P['root']) else os.path.join(a.local, P['root'])
     canvas = P.get('canvas', 1024)
+    global FIT
+    FIT = bool(P.get('fit'))
     hexes, pal = load_palette()
     lab_full = srgb_to_oklab(pal)
     foot = (P['anchorX'], P['footY'])
@@ -521,7 +571,7 @@ def cmd_pack(a):
             if spec.get('blend') and not isinstance(fi, str):            # average with neighbours (calm idle loops: less boiling)
                 nb = [load_frame(files[j], canvas).astype(float) for j in (fi - 1, fi + 1) if 0 <= j < len(files)]
                 rgb = ((rgb.astype(float) * 2 + sum(nb)) / (2 + len(nb))).round().astype(np.uint8)
-            mask, rgb = key_green(rgb, spec.get('minBlob', P.get('minBlob', 400)))
+            mask, rgb = key_green(rgb, spec.get('minBlob', P.get('minBlob', 400)), spec.get('keyLoose', False))
             if tuple(cam) != (1.0, 0, 0):
                 rgb, mask = apply(rgb, mask, *cam, foot)
             sb = 1.0
@@ -553,8 +603,17 @@ def cmd_pack(a):
                 sb, tx, ty = fx
             if abs(sb - 1.0) > 1e-3 or tx or ty:
                 rgb, mask = apply(rgb, mask, sb, tx, ty, foot)
+            if 'ground' in spec and k >= spec['ground']:
+                # a body lying down: the video model lays it further back (higher in the frame); put its lowest
+                # pixel on the foot line, where the creature stands
+                rows = np.nonzero(mask.any(1))[0]
+                drop = foot[1] - int(rows.max()) if len(rows) else 0
+                if drop > 0:
+                    rgb, mask = apply(rgb, mask, 1.0, 0, drop, foot)
             log[name].append((fi, round(float(sb), 3)))
             lab = srgb_to_oklab(rgb)
+            if spec.get('drop'):
+                mask = drop_fringe(mask, rgb, lab, spec['drop'])
             lab_glow = lab
             if spec.get('grade', P.get('grade')):   # colour grade before quantising (e.g. greyer, colder flesh); a clip may have its own
                 gr = spec.get('grade', P.get('grade'))

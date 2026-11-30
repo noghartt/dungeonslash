@@ -1,0 +1,58 @@
+{
+ "id": "executioner",
+ "heightUnits": 1.0,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "cellW": 398,
+   "cellH": 377,
+   "anchorX": 199,
+   "anchorY": 349
+  },
+  "2": {
+   "file": "r2.png",
+   "cellW": 240,
+   "cellH": 227,
+   "anchorX": 120,
+   "anchorY": 210
+  },
+  "3": {
+   "file": "r3.png",
+   "cellW": 172,
+   "cellH": 163,
+   "anchorX": 86,
+   "anchorY": 150
+  },
+  "4": {
+   "file": "r4.png",
+   "cellW": 134,
+   "cellH": 127,
+   "anchorX": 67,
+   "anchorY": 117
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 14,
+   "fps": 10,
+   "impactFrame": 7
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 13,
+   "fps": 10
+  }
+ }
+}

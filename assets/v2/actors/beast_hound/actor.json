@@ -1,0 +1,72 @@
+{
+ "id": "beast_hound",
+ "heightUnits": 0.58,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 286,
+   "cellH": 184,
+   "anchorX": 143,
+   "anchorY": 180
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 172,
+   "cellH": 111,
+   "anchorX": 86,
+   "anchorY": 108
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 124,
+   "cellH": 79,
+   "anchorX": 62,
+   "anchorY": 77
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 96,
+   "cellH": 62,
+   "anchorX": 48,
+   "anchorY": 60
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 15,
+   "fps": 12,
+   "impactFrame": 8
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 12,
+   "fps": 10
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.0,
+   "y": 0.44,
+   "color": "#ff7a36",
+   "radius": 0.25,
+   "flicker": 0.1
+  }
+ ]
+}

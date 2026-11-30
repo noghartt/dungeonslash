@@ -1,0 +1,72 @@
+{
+ "id": "vampire_thrall",
+ "heightUnits": 0.88,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 238,
+   "cellH": 220,
+   "anchorX": 119,
+   "anchorY": 219
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 142,
+   "cellH": 133,
+   "anchorX": 71,
+   "anchorY": 132
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 102,
+   "cellH": 96,
+   "anchorX": 51,
+   "anchorY": 95
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 80,
+   "cellH": 75,
+   "anchorX": 40,
+   "anchorY": 74
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 11,
+   "fps": 10,
+   "impactFrame": 6
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 11,
+   "fps": 10
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": 0.0,
+   "y": 0.74,
+   "color": "#ff3a44",
+   "radius": 0.25,
+   "flicker": 0.1
+  }
+ ]
+}

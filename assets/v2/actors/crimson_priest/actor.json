@@ -1,0 +1,78 @@
+{
+ "id": "crimson_priest",
+ "heightUnits": 1.0,
+ "ranks": {
+  "1": {
+   "file": "r1.png",
+   "emit": "r1.emit.png",
+   "cellW": 298,
+   "cellH": 330,
+   "anchorX": 149,
+   "anchorY": 304
+  },
+  "2": {
+   "file": "r2.png",
+   "emit": "r2.emit.png",
+   "cellW": 180,
+   "cellH": 199,
+   "anchorX": 90,
+   "anchorY": 183
+  },
+  "3": {
+   "file": "r3.png",
+   "emit": "r3.emit.png",
+   "cellW": 128,
+   "cellH": 143,
+   "anchorX": 64,
+   "anchorY": 131
+  },
+  "4": {
+   "file": "r4.png",
+   "emit": "r4.emit.png",
+   "cellW": 100,
+   "cellH": 112,
+   "anchorX": 50,
+   "anchorY": 102
+  }
+ },
+ "clips": {
+  "idle": {
+   "row": 0,
+   "frames": 8,
+   "fps": 6,
+   "loop": true
+  },
+  "attack": {
+   "row": 1,
+   "frames": 12,
+   "fps": 10,
+   "impactFrame": 8
+  },
+  "hit": {
+   "row": 2,
+   "frames": 4,
+   "fps": 10
+  },
+  "dying": {
+   "row": 3,
+   "frames": 13,
+   "fps": 10
+  },
+  "cast": {
+   "row": 4,
+   "frames": 12,
+   "fps": 10,
+   "impactFrame": 8
+  }
+ },
+ "lights": [
+  {
+   "frame": "all",
+   "x": -0.4,
+   "y": 1.2,
+   "color": "#ff3a44",
+   "radius": 1.0,
+   "flicker": 0.25
+  }
+ ]
+}
