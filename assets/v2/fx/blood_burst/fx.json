@@ -1,0 +1,21 @@
+{
+  "id": "blood_burst",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 96,
+  "anchorX": 48,
+  "anchorY": 48,
+  "frames": 9,
+  "fps": 15,
+  "loop": false,
+  "blend": "normal",
+  "emissive": false,
+  "space": "world",
+  "replaces": [
+    "blood_rain",
+    "hemoplague",
+    "bite"
+  ],
+  "pxPerUnit": 144,
+  "gore": true
+}

@@ -1,0 +1,19 @@
+{
+  "id": "holy_burst",
+  "file": "sheet.png",
+  "frameW": 96,
+  "frameH": 96,
+  "anchorX": 48,
+  "anchorY": 48,
+  "frames": 9,
+  "fps": 15,
+  "loop": false,
+  "blend": "add",
+  "emissive": true,
+  "space": "world",
+  "replaces": [
+    "holy_nova",
+    "lux_benedicta"
+  ],
+  "pxPerUnit": 144
+}
